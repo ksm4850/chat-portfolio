@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: ko-KR
+reviews:
+  profile: chill
+  high_level_summary: true
+  auto_review:
+    enabled: true
+    drafts: false
+  path_filters:
+    - "!**/pnpm-lock.yaml"
+    - "!**/uv.lock"
+    - "!frontend/dist/**"
+    - "!deploy/certs/**"
+  path_instructions:
+    - path: "backend/**"
+      instructions: "backend/CLAUDE.md의 규칙을 기준으로 리뷰한다."
+    - path: "frontend/**"
+      instructions: "frontend/README.md의 규칙을 기준으로 리뷰한다."
+    - path: "contracts/**"
+      instructions: "계약이 바뀌면 frontend와 backend가 함께 맞춰졌는지 확인한다."
+    - path: "deploy/**"
+      instructions: "Vultr 1GB 서버에서 운영한다는 전제로 mem_limit과 리소스 사용, 시크릿 노출 여부를 확인한다."
+chat:
+  auto_reply: true
