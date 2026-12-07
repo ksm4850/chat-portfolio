@@ -15,17 +15,26 @@ const PAGE_TITLES: Record<string, string> = { home: '홈', career: '경력', ski
 
 const EXCLUDE_KEY = 'ga-exclude'
 
-/** `?ga-exclude=1` 로 접속하면 이 브라우저는 GA 를 붙이지 않는다. `?ga-exclude=0` 으로 해제. */
+/**
+ * `?ga-exclude=1` 로 접속하면 이 브라우저는 GA 를 붙이지 않는다. `?ga-exclude=0` 으로 해제.
+ * 저장소 접근이 막힌 브라우저는 제외 표시를 남길 수 없으므로 제외하지 않은 것으로 본다.
+ */
 function isExcluded() {
   const flag = new URLSearchParams(location.search).get(EXCLUDE_KEY)
-  if (flag === '1') localStorage.setItem(EXCLUDE_KEY, '1')
-  if (flag === '0') localStorage.removeItem(EXCLUDE_KEY)
-  return localStorage.getItem(EXCLUDE_KEY) === '1'
+  try {
+    if (flag === '1') localStorage.setItem(EXCLUDE_KEY, '1')
+    if (flag === '0') localStorage.removeItem(EXCLUDE_KEY)
+    return localStorage.getItem(EXCLUDE_KEY) === '1'
+  } catch {
+    return false
+  }
 }
 
 /** VITE_GA_ID 가 있으면 GA4(gtag.js)를 붙인다. 첫 화면은 GA 자동 페이지뷰로, 이후 화면 전환은 직접 페이지뷰로 보낸다(URL 이 바뀌지 않는 SPA). */
 export function installAnalytics() {
-  if (!GA_ID || isExcluded()) return
+  // GA_ID 가 없는 빌드에서도 `?ga-exclude=0` 으로 남은 제외 표시를 해제할 수 있게 먼저 평가한다.
+  const excluded = isExcluded()
+  if (!GA_ID || excluded) return
   window.dataLayer = window.dataLayer || []
   window.gtag = function gtag() {
     // gtag.js 는 배열이 아니라 arguments 객체를 받아야 처리한다.
