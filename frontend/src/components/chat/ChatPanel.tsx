@@ -9,11 +9,6 @@ import { SUGGESTIONS } from '@/lib/suggestions'
 import { useChat } from '@/store/chat'
 import { useUi } from '@/store/ui'
 
-const MODE_BADGE = {
-  llm: { label: 'LLM', className: 'bg-emerald-50 text-emerald-700' },
-  fallback: { label: '검색 모드', className: 'bg-amber-50 text-amber-700' },
-}
-
 export function ChatPanel() {
   const messageIds = useChat((s) => s.messageIds)
   const busy = useChat((s) => s.busy)
@@ -59,7 +54,7 @@ export function ChatPanel() {
         <div className="flex items-center gap-2 text-sm font-medium">
           <Sparkles className="size-4" />
           AI 안내
-          {mode && <Badge className={MODE_BADGE[mode].className}>{MODE_BADGE[mode].label}</Badge>}
+          {mode === 'fallback' && <Badge className="bg-amber-50 text-amber-700">검색 모드</Badge>}
         </div>
         <Button variant="ghost" size="icon-sm" onClick={() => setChatOpen(false)} aria-label="채팅 닫기">
           <PanelRightClose />
