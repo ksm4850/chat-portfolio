@@ -27,7 +27,7 @@ function Workspace() {
   const chatOpen = useUi((s) => s.chatOpen)
   const setChatOpen = useUi((s) => s.setChatOpen)
   return (
-    <div className="relative flex min-h-0 flex-1">
+    <div className="relative flex min-h-0 flex-1 animate-in fade-in duration-300 motion-reduce:animate-none">
       <Sidebar />
       <div className="relative min-w-0 flex-1">
         <main data-stage onWheel={markActivity} onTouchMove={markActivity} onPointerDown={markActivity} className="h-full overflow-y-auto">

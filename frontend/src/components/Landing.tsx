@@ -1,4 +1,5 @@
 import { ArrowRight } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { Composer } from '@/components/Composer'
 import { Button } from '@/components/ui/button'
 import { track } from '@/lib/analytics'
@@ -7,19 +8,39 @@ import { SUGGESTIONS } from '@/lib/suggestions'
 import { useChat } from '@/store/chat'
 import { useUi } from '@/store/ui'
 
+const EXIT_MS = 200
+
 export function Landing() {
   const ask = useChat((s) => s.ask)
   const openApp = useUi((s) => s.openApp)
+  const [leaving, setLeaving] = useState(false)
+  const timer = useRef<number>(undefined)
+
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+
+  const leave = (chat: boolean) => {
+    if (leaving) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return openApp({ chat })
+    setLeaving(true)
+    timer.current = window.setTimeout(() => openApp({ chat }), EXIT_MS)
+  }
 
   const start = (question: string, method: 'typed' | 'suggestion') => {
+    if (leaving) return
     track('ask_question', { ask_method: method, ask_location: 'landing' })
-    openApp({ chat: true })
     void ask(question)
+    leave(true)
   }
 
   return (
     <main className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-4 py-10">
-      <div className="w-full max-w-2xl animate-in fade-in slide-in-from-bottom-1 duration-300">
+      <div
+        className={
+          leaving
+            ? 'pointer-events-none w-full max-w-2xl animate-out fade-out slide-out-to-top-3 fill-mode-forwards duration-200'
+            : 'w-full max-w-2xl animate-in fade-in slide-in-from-bottom-1 duration-300'
+        }
+      >
         <div className="mb-8 text-center">
           <span className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs text-muted-foreground">
             <span className="size-1.5 rounded-full bg-emerald-500" />
@@ -46,7 +67,7 @@ export function Landing() {
         </div>
 
         <div className="mt-10 text-center">
-          <Button variant="link" className="text-muted-foreground" onClick={() => openApp({ chat: false })}>
+          <Button variant="link" className="text-muted-foreground" onClick={() => leave(false)}>
             채팅 없이 직접 둘러보기
             <ArrowRight data-icon="inline-end" />
           </Button>

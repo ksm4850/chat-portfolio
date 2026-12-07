@@ -54,7 +54,7 @@ export function ChatPanel() {
   }
 
   return (
-    <aside className="fixed inset-0 z-30 flex flex-col bg-background md:static md:z-auto md:w-[400px] md:shrink-0 md:border-l">
+    <aside className="fixed inset-0 z-30 flex animate-in flex-col bg-background duration-300 fade-in slide-in-from-right-8 motion-reduce:animate-none md:static md:z-auto md:w-[400px] md:shrink-0 md:border-l">
       <div className="flex h-12 shrink-0 items-center justify-between border-b px-4">
         <div className="flex items-center gap-2 text-sm font-medium">
           <Sparkles className="size-4" />
