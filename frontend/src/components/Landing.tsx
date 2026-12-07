@@ -13,6 +13,7 @@ const EXIT_MS = 200
 export function Landing() {
   const ask = useChat((s) => s.ask)
   const openApp = useUi((s) => s.openApp)
+  const setChatOpen = useUi((s) => s.setChatOpen)
   const [leaving, setLeaving] = useState(false)
   const timer = useRef<number>(undefined)
 
@@ -28,6 +29,8 @@ export function Landing() {
   const start = (question: string, method: 'typed' | 'suggestion') => {
     if (leaving) return
     track('ask_question', { ask_method: method, ask_location: 'landing' })
+    // 퇴장 중에 navigate 툴이 먼저 도착해도 채팅이 열린 채로 앱이 열리게 한다.
+    setChatOpen(true)
     void ask(question)
     leave(true)
   }

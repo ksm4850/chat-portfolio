@@ -143,6 +143,20 @@
   animation: anchor-highlight 2.6s ease-out;
 }
 
+/* transform 을 쓰면 모바일에서 fixed 자식(채팅 패널)의 기준이 애니메이션이 끝날 때 바뀌어 튄다. */
+@keyframes workspace-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.workspace-enter {
+  animation: workspace-enter 300ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace-enter { animation: none; }
+}
+
 ::highlight(guide-quote) {
   background-color: oklch(0.92 0.14 95);
   color: inherit;
