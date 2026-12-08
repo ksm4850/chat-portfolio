@@ -11,6 +11,8 @@ reviews:
     - "!**/uv.lock"
     - "!frontend/dist/**"
     - "!deploy/certs/**"
+    # 지침·문서·포트폴리오 본문은 리뷰하지 않는다.
+    - "!**/*.md"
   path_instructions:
     - path: "backend/**"
       instructions: "backend/CLAUDE.md의 규칙을 기준으로 리뷰한다."
