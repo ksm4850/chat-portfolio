@@ -55,6 +55,8 @@ def _entry(visitor_id: uuid.UUID, question: str, ga_client_id: str | None = None
         mode="llm",
         scores=[0.61, 0.5],
         anchors=["cq-decisions-2"],
+        prepare_ms=820.0,
+        retrieval_ms=650.0,
         first_token_ms=12.5,
         total_ms=40.0,
         completed=True,
@@ -77,6 +79,7 @@ async def test_record_and_filter(service: GuideLogService) -> None:
     assert page.items[1].scores == [0.61, 0.5]
     assert page.items[1].anchors == ["cq-decisions-2"]
     assert (page.items[1].input_tokens, page.items[1].output_tokens) == (1500, 120)
+    assert (page.items[1].prepare_ms, page.items[1].retrieval_ms) == (820.0, 650.0)
 
     by_ga = await service.list(
         GuideLogFilter(visitor_id=visitor, ga_client_id="111.222"), offset=0, limit=10

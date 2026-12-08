@@ -213,6 +213,7 @@ class GuideService:
         ga_client_id: str | None = None,
     ) -> AsyncIterator[GuideEvent]:
         """사용량 확인·검색은 여기서 끝낸다. 실패하면 스트림을 열기 전에 HTTP 오류로 응답된다."""
+        begun = time.perf_counter()
         question = question.strip()
         if len(question) > self._limits.message_max_length:
             raise MessageTooLongError(self._limits.message_max_length)
@@ -234,9 +235,11 @@ class GuideService:
             if history:
                 queries.append(f"{history[-1].question}\n{question}")
             retrieval = trace.step("retrieval", kind="retriever", input=queries)
+            retrieval_started = time.perf_counter()
             hits = await self._knowledge.search_any(
                 character.id, queries, limit=self._options.search_limit
             )
+            retrieval_ms = _elapsed_ms(retrieval_started)
             retrieval.end(output=[_traced_hit(hit) for hit in hits])
             relevant = relevant_hits(
                 hits,
@@ -245,6 +248,7 @@ class GuideService:
             )
             locations = await self._portfolio.locations()
             use_llm = self._options.llm_enabled and await self._guard.try_llm_call()
+            prepare_ms = _elapsed_ms(begun)
         except Exception as exc:
             # 스트림을 열기 전에 실패하면 _recorded 가 trace 를 닫지 못한다.
             trace.end(error=f"{type(exc).__name__}: {exc}")
@@ -255,6 +259,8 @@ class GuideService:
                 "visitor_id": str(visitor_id),
                 "mode": "llm" if use_llm else "fallback",
                 "scores": [round(hit.score, 3) for hit in hits],
+                "prepare_ms": prepare_ms,
+                "retrieval_ms": retrieval_ms,
             },
         )
         run = _Run(
@@ -265,6 +271,8 @@ class GuideService:
             tools=_allowed_tools(capabilities),
             trace=trace,
             history=history,
+            prepare_ms=prepare_ms,
+            retrieval_ms=retrieval_ms,
         )
         events = (
             self._llm_run(run, character, relevant)
@@ -317,6 +325,8 @@ class GuideService:
                 mode=mode,
                 scores=[round(hit.score, 4) for hit in run.hits],
                 anchors=run.anchors,
+                prepare_ms=run.prepare_ms,
+                retrieval_ms=run.retrieval_ms,
                 first_token_ms=first_token_ms,
                 total_ms=_elapsed_ms(started),
                 completed=completed,
@@ -503,8 +513,12 @@ class _Run:
         tools: set[str],
         trace: Trace,
         history: list[GuideTurn],
+        prepare_ms: float | None = None,
+        retrieval_ms: float | None = None,
     ) -> None:
         self.question = question
+        self.prepare_ms = prepare_ms
+        self.retrieval_ms = retrieval_ms
         self.hits = hits
         self.sources = sources
         self.locations = locations
