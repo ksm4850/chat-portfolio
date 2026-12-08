@@ -124,10 +124,18 @@ cd ~/portfolio && git pull
 docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
 ```
 
-- 마이그레이션이 들어간 배포는 이미지만 되돌리면 이전 백엔드가 기동하지 못한다. 시작 명령의 `alembic upgrade head` 가 DB 의 새 리비전을 찾지 못해 uvicorn 이 뜨지 않기 때문이다. 되돌리는 순서:
-  1. 백업: `BACKUP_DIR=$HOME/backups/rollback ./deploy/backup.sh`. `backup.sh` 는 대상 디렉터리의 14일 지난 파일을 모두 지우고 파일명이 분 단위라서, 다른 파일이 없는 전용 디렉터리를 쓰고 cron(04:00)과 같은 분에 돌리지 않는다.
-  2. 새 백엔드를 멈춘다: `docker compose -f deploy/docker-compose.yml --env-file deploy/.env stop backend`.
-  3. 새 이미지로 `alembic downgrade <이전 리비전>` 을 실행하고 `alembic current` 로 확인한다.
-  4. 이전 이미지는 서버에 남아 있다고 가정하지 말고, `git checkout <이전 커밋>` 으로 소스를 되돌려 `up -d --build backend` 로 다시 빌드한다. 복구 뒤 `git checkout main` 으로 돌아온다.
+- 마이그레이션이 들어간 배포는 이미지만 되돌리면 이전 백엔드가 기동하지 못한다. 시작 명령의 `alembic upgrade head` 가 DB 의 새 리비전을 찾지 못해 uvicorn 이 뜨지 않기 때문이다. 되돌리는 순서(`C` 는 6장과 같다):
+  ```bash
+  C="docker compose -f deploy/docker-compose.yml --env-file deploy/.env"
+  $C stop backend                                             # 1. 쓰기가 끊긴 뒤에 백업해야 마지막 기록을 잃지 않는다
+  BACKUP_DIR=$HOME/backups/rollback ./deploy/backup.sh        # 2. 백업
+  $C run --rm backend alembic downgrade <이전 리비전>          # 3. 새 이미지의 시작 명령을 대체해 다운그레이드
+  $C run --rm backend alembic current                         #    리비전 확인
+  git checkout <이전 커밋>                                     # 4. 이전 이미지가 서버에 남아 있다고 가정하지 말고 소스로 다시 빌드
+  $C up -d --build backend
+  git checkout main                                           #    복구 뒤 원래 브랜치로
+  ```
+  - `backup.sh` 는 대상 디렉터리의 14일 지난 파일을 모두 지우고 파일명이 분 단위라서, 다른 파일이 없는 전용 디렉터리를 쓰고 cron(04:00)과 같은 분에 돌리지 않는다.
+  - 다운그레이드는 새 컬럼의 값을 지운다. 지울 값을 남겨야 하면 다운그레이드 전에 따로 내보낸다.
 - 서버에서 관리자 화면으로 고친 `content/` 는 `git pull` 과 충돌할 수 있다. pull 전에 `git status` 로 확인하고, 남길 변경은 커밋하거나 백업한다.
 - Cloudflare IP 대역이 바뀌면 `deploy/traefik/traefik.yml` 과 compose 의 `FORWARDED_ALLOW_IPS` 를 같이 고친다(https://www.cloudflare.com/ips/).
