@@ -275,25 +275,28 @@ export function ProjectView({ project: ref }: { project: ProjectRef }) {
           )}
 
           {tab && project.tabs.length > 1 && (
-            <Tabs
-              value={tab.id}
-              onValueChange={(t) => navigate({ view: 'project', projectId: project.id, tab: t })}
-              className="mt-8"
-            >
-              <TabsList className="h-auto flex-wrap">
-                {project.tabs.map((t) => (
-                  <TabsTrigger key={t.id} value={t.id}>
-                    {t.label}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            </Tabs>
+            <>
+              <div data-tabs-anchor className="mt-8" />
+              <Tabs
+                value={tab.id}
+                onValueChange={(t) => navigate({ view: 'project', projectId: project.id, tab: t })}
+                className="sticky top-0 z-10 bg-background py-2"
+              >
+                <TabsList className="h-auto flex-wrap">
+                  {project.tabs.map((t) => (
+                    <TabsTrigger key={t.id} value={t.id}>
+                      {t.label}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+              </Tabs>
+            </>
           )}
 
           {tab && (
             <div
               key={tab.id}
-              className={cn('border-t animate-in fade-in slide-in-from-bottom-1 duration-300', project.tabs.length > 1 ? 'mt-4' : 'mt-8')}
+              className={cn('border-t animate-in fade-in slide-in-from-bottom-1 duration-300', project.tabs.length > 1 ? 'mt-2' : 'mt-8')}
             >
               {tab.sections.map((s) => (
                 <SectionBlock key={s.anchor} section={s} />
