@@ -149,7 +149,11 @@ const LinkedSentence = memo(function LinkedSentence({
       tabIndex={0}
       title={title}
       onClick={() => replay(messageId, actionId)}
-      onKeyDown={(e) => e.key === 'Enter' && replay(messageId, actionId)}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return
+        e.preventDefault()
+        replay(messageId, actionId)
+      }}
       className={cn(
         'cursor-pointer rounded-[3px] underline decoration-dotted decoration-1 underline-offset-[5px] transition-colors duration-500 box-decoration-clone hover:decoration-foreground',
         active ? 'bg-amber-100 decoration-amber-500' : 'decoration-muted-foreground/60',

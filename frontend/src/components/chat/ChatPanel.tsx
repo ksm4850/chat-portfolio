@@ -61,7 +61,7 @@ export function ChatPanel() {
         </Button>
       </div>
 
-      <div ref={listRef} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
+      <div ref={listRef} onScroll={onScroll} role="log" aria-live="polite" aria-label="대화" className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
         {hasMessages ? (
           <div ref={contentRef} className="space-y-5">
             {messageIds.map((id) => (

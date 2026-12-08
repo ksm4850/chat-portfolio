@@ -1,5 +1,5 @@
 import { X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ProjectView } from '@/components/stage/views'
 import { Button } from '@/components/ui/button'
 import { markActivity } from '@/lib/attention'
@@ -14,6 +14,8 @@ export function ProjectModal() {
   const { data: portfolio } = usePortfolio()
   const [shown, setShown] = useState<ProjectRef | null>(project)
   const [closing, setClosing] = useState(false)
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const opener = useRef<HTMLElement | null>(null)
 
   if (project && project !== shown) {
     setShown(project)
@@ -23,6 +25,16 @@ export function ProjectModal() {
 
   useEffect(() => {
     if (!project) return
+  const isOpen = !!project
+  useEffect(() => {
+    if (!isOpen) return
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    dialogRef.current?.focus({ preventScroll: true })
+    return () => {
+      if (opener.current?.isConnected) opener.current.focus({ preventScroll: true })
+    }
+  }, [isOpen])
+
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && closeProject()
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -44,14 +56,17 @@ export function ProjectModal() {
       <div
         role="dialog"
         aria-label={summary?.title}
+        ref={dialogRef}
         onAnimationEnd={(e) => {
+        aria-modal="true"
+        tabIndex={-1}
           if (closing && e.target === e.currentTarget) {
             setShown(null)
             setClosing(false)
           }
         }}
         className={cn(
-          'absolute inset-3 mx-auto flex max-w-4xl flex-col overflow-hidden rounded-2xl border bg-background shadow-xl fill-mode-forwards md:inset-6',
+          'absolute inset-3 mx-auto flex max-w-4xl flex-col overflow-hidden rounded-2xl border bg-background shadow-xl outline-none fill-mode-forwards md:inset-6',
           closing
             ? 'animate-out fade-out zoom-out-95 slide-out-to-bottom-4 duration-200 ease-in'
             : 'animate-in fade-in zoom-in-95 slide-in-from-bottom-6 duration-300 ease-out',
