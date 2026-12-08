@@ -155,8 +155,8 @@ const LinkedSentence = memo(function LinkedSentence({
         replay(messageId, actionId)
       }}
       className={cn(
-        'cursor-pointer rounded-[3px] underline decoration-dotted decoration-1 underline-offset-[5px] transition-colors duration-500 box-decoration-clone hover:decoration-foreground',
-        active ? 'bg-amber-100 decoration-amber-500' : 'decoration-muted-foreground/60',
+        'cursor-pointer rounded-[3px] underline decoration-1 underline-offset-[5px] transition-colors duration-300 box-decoration-clone hover:bg-muted hover:decoration-foreground',
+        active ? 'decoration-foreground decoration-2' : 'decoration-muted-foreground/50',
         failed && 'decoration-destructive/60',
       )}
     >

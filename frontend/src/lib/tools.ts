@@ -86,7 +86,7 @@ function focusSection(section: HTMLElement) {
 }
 
 function pulseSection(section: HTMLElement) {
-  section.classList.remove('anchor-highlight')
+  section.closest('[data-view-key]')?.querySelectorAll('.anchor-highlight').forEach((el) => el.classList.remove('anchor-highlight'))
   void section.offsetWidth
   section.classList.add('anchor-highlight')
 }
