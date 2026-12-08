@@ -19,9 +19,9 @@ export function ProjectModal() {
   const opener = useRef<HTMLElement | null>(null)
 
   if (project && project !== shown) {
+    if (project.projectId !== shown?.projectId) setScrolled(false)
     setShown(project)
     setClosing(false)
-    setScrolled(false)
   }
   if (!project && shown && !closing) setClosing(true)
 
@@ -58,7 +58,6 @@ export function ProjectModal() {
       <div
         ref={dialogRef}
         role="dialog"
-        aria-modal="true"
         tabIndex={-1}
         aria-label={summary?.title}
         onAnimationEnd={(e) => {
