@@ -81,9 +81,9 @@ export function ChatPanel() {
 
       <div className="shrink-0 border-t p-3">
         {!hasMessages && (
-          <div className="mb-2 flex gap-1.5 overflow-x-auto pb-1">
+          <div className="mb-2 flex flex-wrap gap-1.5">
             {SUGGESTIONS.map((s) => (
-              <Button key={s} variant="outline" size="xs" className="shrink-0 rounded-full text-muted-foreground" onClick={() => send(s, 'suggestion')}>
+              <Button key={s} variant="outline" size="xs" className="text-muted-foreground" onClick={() => send(s, 'suggestion')}>
                 {s}
               </Button>
             ))}

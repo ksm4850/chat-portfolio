@@ -125,6 +125,8 @@
     }
   body {
     @apply bg-background text-foreground;
+    word-break: keep-all;
+    overflow-wrap: break-word;
     }
   button:not(:disabled), [role="button"]:not(:disabled) {
     cursor: pointer;
