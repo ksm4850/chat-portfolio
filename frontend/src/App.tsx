@@ -1,4 +1,4 @@
-import { Sparkles } from 'lucide-react'
+import { MessageCircle } from 'lucide-react'
 import { ChatPanel } from '@/components/chat/ChatPanel'
 import { EventLog } from '@/components/EventLog'
 import { Header } from '@/components/Header'
@@ -38,9 +38,9 @@ function Workspace() {
       {chatOpen ? (
         <ChatPanel />
       ) : (
-        <Button size="lg" className="absolute right-6 bottom-6 z-40 h-11 rounded-full px-4 shadow-lg" onClick={() => setChatOpen(true)}>
-          <Sparkles data-icon="inline-start" />
-          AI에게 물어보기
+        <Button size="lg" className="absolute right-6 bottom-6 z-20 h-11 px-4 shadow-md" onClick={() => setChatOpen(true)}>
+          <MessageCircle data-icon="inline-start" />
+          질문하기
         </Button>
       )}
     </div>
