@@ -74,6 +74,8 @@ class GuideLogCreate:
     mode: str
     scores: list[float]
     anchors: list[str]
+    prepare_ms: float | None
+    retrieval_ms: float | None
     first_token_ms: float | None
     total_ms: float
     completed: bool
@@ -107,6 +109,8 @@ class GuideLogRead(CamelModel):
     mode: str
     scores: list[float]
     anchors: list[str]
+    prepare_ms: float | None
+    retrieval_ms: float | None
     first_token_ms: float | None
     total_ms: float
     completed: bool

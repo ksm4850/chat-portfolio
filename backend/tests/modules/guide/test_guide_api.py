@@ -616,6 +616,8 @@ def test_run_is_recorded_with_ga_client_id(client, llm, search, logs) -> None:
     assert entry.ga_client_id == "1234567890.1700000000"
     assert entry.completed is True
     assert entry.first_token_ms is not None
+    assert entry.retrieval_ms is not None
+    assert entry.prepare_ms is not None and entry.prepare_ms >= entry.retrieval_ms
     assert (entry.input_tokens, entry.output_tokens, entry.reasoning_tokens) == (1200, 80, 16)
     assert entry.cached_tokens == 1024
 
@@ -676,6 +678,8 @@ def test_admin_lists_logs_with_filters(app, client, logs) -> None:
         mode="llm",
         scores=[0.5],
         anchors=[],
+        prepare_ms=800.0,
+        retrieval_ms=650.0,
         first_token_ms=10.0,
         total_ms=20.0,
         completed=True,

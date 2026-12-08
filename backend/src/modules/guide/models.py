@@ -26,6 +26,11 @@ class GuideLog(Base):
     mode: Mapped[str] = mapped_column(String(20), nullable=False)
     scores: Mapped[list[float]] = mapped_column(JSONB, nullable=False)
     anchors: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
+    # 질문을 받아 LLM 호출 직전까지(사용량 확인·맥락 조회·검색·위치 조회)의 시간과,
+    # 그중 임베딩+벡터 검색 시간.
+    prepare_ms: Mapped[float | None] = mapped_column(Float)
+    retrieval_ms: Mapped[float | None] = mapped_column(Float)
+    # 사전 처리가 끝난 뒤부터 첫 글자가 나오기까지. 사전 처리 시간은 포함하지 않는다.
     first_token_ms: Mapped[float | None] = mapped_column(Float)
     total_ms: Mapped[float] = mapped_column(Float, nullable=False)
     # 방문자가 답변 도중 연결을 끊으면 False. answer 는 그때까지 보낸 부분이다.
