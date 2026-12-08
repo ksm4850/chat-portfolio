@@ -45,25 +45,21 @@ export function Landing() {
         }
       >
         <div className="mb-8 text-center">
-          <span className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs text-muted-foreground">
-            <span className="size-1.5 rounded-full bg-emerald-500" />
-            AI가 포트폴리오를 안내합니다
-          </span>
-          <h1 className="mt-4 text-xl font-bold tracking-tight break-keep sm:text-3xl md:text-4xl">
+          <h1 className="text-xl font-bold tracking-tight break-keep sm:text-3xl md:text-4xl">
             {HEADLINE_LINES.map((line) => (
               <span key={line} className="block">
                 {line}
               </span>
             ))}
           </h1>
-          <p className="mt-3 text-muted-foreground">궁금한 점을 물어보시면 답변과 함께 관련 화면을 바로 보여 드립니다.</p>
+          <p className="mt-4 text-muted-foreground">궁금한 점을 물어보시면 답변과 함께 관련 화면을 바로 보여 드립니다.</p>
         </div>
 
         <Composer size="lg" autoFocus onSubmit={(q) => start(q, 'typed')} placeholder="예) 자기소개 부탁드립니다" />
 
         <div className="mt-4 flex flex-wrap justify-center gap-2">
           {SUGGESTIONS.map((s) => (
-            <Button key={s} variant="outline" size="sm" className="rounded-full text-muted-foreground" onClick={() => start(s, 'suggestion')}>
+            <Button key={s} variant="outline" size="sm" className="text-muted-foreground" onClick={() => start(s, 'suggestion')}>
               {s}
             </Button>
           ))}

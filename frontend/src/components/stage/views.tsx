@@ -36,6 +36,10 @@ function Loading() {
   )
 }
 
+function LoadError({ message }: { message: string }) {
+  return <p className="text-sm text-destructive">{message}</p>
+}
+
 const hasDocs = (p: ProjectSummary) => p.tabs.length > 0
 
 function ProjectCard({ p }: { p: ProjectSummary }) {
@@ -43,7 +47,7 @@ function ProjectCard({ p }: { p: ProjectSummary }) {
     return (
       <div className="flex items-center justify-between gap-4 rounded-xl border border-dashed px-5 py-4 text-sm">
         <h3 className="font-medium text-muted-foreground">{p.title}</h3>
-        <span className="shrink-0 text-xs text-muted-foreground">{p.period}</span>
+        <span className="shrink-0 text-xs text-muted-foreground">{p.period} · 상세 문서 준비 중</span>
       </div>
     )
   }
@@ -52,7 +56,11 @@ function ProjectCard({ p }: { p: ProjectSummary }) {
       role="button"
       tabIndex={0}
       onClick={() => navigate({ view: 'project', projectId: p.id })}
-      onKeyDown={(e) => e.key === 'Enter' && navigate({ view: 'project', projectId: p.id })}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return
+        e.preventDefault()
+        navigate({ view: 'project', projectId: p.id })
+      }}
       className="group cursor-pointer transition hover:ring-foreground/20 hover:shadow-md"
     >
       <CardContent className="flex items-center gap-6">
@@ -77,11 +85,11 @@ function ProjectCard({ p }: { p: ProjectSummary }) {
 }
 
 export function HomeView() {
-  const { data } = usePortfolio()
+  const { data, error } = usePortfolio()
   return (
     <ViewRoot view={{ name: 'home' }} ready={!!data}>
       {!data ? (
-        <Loading />
+        error ? <LoadError message="포트폴리오를 불러오지 못했습니다. 잠시 후 새로고침해 주세요." /> : <Loading />
       ) : (
         <>
           <h1 className="text-xl font-bold tracking-tight break-keep sm:text-2xl md:text-3xl">
@@ -118,13 +126,13 @@ export function HomeView() {
 }
 
 export function CareerView() {
-  const { data } = usePortfolio()
+  const { data, error } = usePortfolio()
   return (
     <ViewRoot view={{ name: 'career' }} ready={!!data}>
       <h1 className="text-2xl font-bold tracking-tight">경력</h1>
       {!data ? (
         <div className="mt-8">
-          <Loading />
+          {error ? <LoadError message="경력 정보를 불러오지 못했습니다. 잠시 후 새로고침해 주세요." /> : <Loading />}
         </div>
       ) : (
         <ol className="mt-8 space-y-8 border-l pl-6">
@@ -177,7 +185,7 @@ export function CareerView() {
 }
 
 export function SkillsView() {
-  const { data } = usePortfolio()
+  const { data, error } = usePortfolio()
   return (
     <ViewRoot view={{ name: 'skills' }} ready={!!data}>
       <h1 className="text-2xl font-bold tracking-tight">기술 스택</h1>
@@ -195,7 +203,7 @@ export function SkillsView() {
               </div>
             </CardContent>
           </Card>
-        )) ?? <Loading />}
+        )) ?? (error ? <LoadError message="기술 스택을 불러오지 못했습니다. 잠시 후 새로고침해 주세요." /> : <Loading />)}
       </div>
     </ViewRoot>
   )
@@ -251,7 +259,7 @@ export function ProjectView({ project: ref }: { project: ProjectRef }) {
 
           {project.media.length > 0 && (
             <div className="mt-6 flex snap-x gap-3 overflow-x-auto pb-2">
-              {project.media.map((m) => (
+              {project.media.map((m, i) => (
                 <a
                   key={m}
                   href={toPublicUrl(m)}
@@ -260,32 +268,35 @@ export function ProjectView({ project: ref }: { project: ProjectRef }) {
                   className="shrink-0 snap-start"
                   onClick={() => track('open_media', { project_id: project.id })}
                 >
-                  <img src={toPublicUrl(m)} alt="" loading="lazy" className="h-44 w-auto rounded-lg border object-cover" />
+                  <img src={toPublicUrl(m)} alt={`${project.title} 화면 ${i + 1}`} loading="lazy" className="h-44 w-auto rounded-lg border object-cover" />
                 </a>
               ))}
             </div>
           )}
 
           {tab && project.tabs.length > 1 && (
-            <Tabs
-              value={tab.id}
-              onValueChange={(t) => navigate({ view: 'project', projectId: project.id, tab: t })}
-              className="mt-8"
-            >
-              <TabsList className="h-auto flex-wrap">
-                {project.tabs.map((t) => (
-                  <TabsTrigger key={t.id} value={t.id}>
-                    {t.label}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            </Tabs>
+            <>
+              <div data-tabs-anchor className="mt-8" />
+              <Tabs
+                value={tab.id}
+                onValueChange={(t) => navigate({ view: 'project', projectId: project.id, tab: t })}
+                className="sticky top-0 z-10 bg-background py-2"
+              >
+                <TabsList className="h-auto flex-wrap">
+                  {project.tabs.map((t) => (
+                    <TabsTrigger key={t.id} value={t.id}>
+                      {t.label}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+              </Tabs>
+            </>
           )}
 
           {tab && (
             <div
               key={tab.id}
-              className={cn('border-t animate-in fade-in slide-in-from-bottom-1 duration-300', project.tabs.length > 1 ? 'mt-4' : 'mt-8')}
+              className={cn('border-t animate-in fade-in slide-in-from-bottom-1 duration-300', project.tabs.length > 1 ? 'mt-2' : 'mt-8')}
             >
               {tab.sections.map((s) => (
                 <SectionBlock key={s.anchor} section={s} />

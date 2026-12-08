@@ -1,4 +1,4 @@
-import { ChevronRight, CircleAlert, FileText, Info, Sparkles } from 'lucide-react'
+import { ChevronRight, CircleAlert, FileText, Info } from 'lucide-react'
 import { memo, useState } from 'react'
 import { track } from '@/lib/analytics'
 import { usePortfolio } from '@/lib/queries'
@@ -72,8 +72,7 @@ const SourceList = memo(function SourceList({ sources, shownAnchors }: { sources
               >
                 <FileText className="size-3 shrink-0" />
                 <span className="min-w-0 flex-1 truncate">{s.title}</span>
-                {isShown && <span className="shrink-0 rounded bg-amber-50 px-1 text-[10px] text-amber-700">화면에 표시함</span>}
-                <span className="shrink-0 tabular-nums">{s.score.toFixed(2)}</span>
+                {isShown && <span className="shrink-0 rounded bg-muted px-1 text-[10px] text-foreground">화면에 표시함</span>}
               </button>
             )
           })}
@@ -150,10 +149,14 @@ const LinkedSentence = memo(function LinkedSentence({
       tabIndex={0}
       title={title}
       onClick={() => replay(messageId, actionId)}
-      onKeyDown={(e) => e.key === 'Enter' && replay(messageId, actionId)}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return
+        e.preventDefault()
+        replay(messageId, actionId)
+      }}
       className={cn(
-        'cursor-pointer rounded-[3px] underline decoration-dotted decoration-1 underline-offset-[5px] transition-colors duration-500 box-decoration-clone hover:decoration-foreground',
-        active ? 'bg-amber-100 decoration-amber-500' : 'decoration-muted-foreground/60',
+        'cursor-pointer rounded-[3px] underline decoration-1 underline-offset-[5px] transition-colors duration-300 box-decoration-clone hover:bg-muted hover:decoration-foreground',
+        active ? 'decoration-foreground decoration-2' : 'decoration-muted-foreground/50',
         failed && 'decoration-destructive/60',
       )}
     >
@@ -179,11 +182,8 @@ export const ChatMessage = memo(function ChatMessage({ id }: { id: string }) {
   }
 
   return (
-    <div className="flex gap-2.5 animate-in fade-in slide-in-from-bottom-1">
-      <div className="flex size-7 shrink-0 items-center justify-center rounded-full border">
-        <Sparkles className="size-3.5" />
-      </div>
-      <div className="min-w-0 flex-1 space-y-2">
+    <div className="animate-in fade-in slide-in-from-bottom-1">
+      <div className="min-w-0 space-y-2">
         {/* LLM 답변은 자료를 따로 보여 주지 않는다. 검색 모드에서는 자료 목록이 답이다. */}
         {message.notice && message.sources.length > 0 && (
           <SourceList
@@ -219,7 +219,7 @@ export const ChatMessage = memo(function ChatMessage({ id }: { id: string }) {
           message.streaming && !message.error && <TypingDots />
         )}
         {message.notice && !message.streaming && !message.error && (
-          <p className="flex gap-1.5 rounded-md bg-amber-50 px-2.5 py-2 text-xs leading-relaxed text-amber-800">
+          <p className="flex gap-1.5 rounded-md bg-muted px-2.5 py-2 text-xs leading-relaxed text-muted-foreground">
             <Info className="mt-0.5 size-3.5 shrink-0" />
             {message.notice}
           </p>

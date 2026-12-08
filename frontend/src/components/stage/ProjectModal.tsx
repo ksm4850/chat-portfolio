@@ -1,5 +1,5 @@
 import { X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ProjectView } from '@/components/stage/views'
 import { Button } from '@/components/ui/button'
 import { markActivity } from '@/lib/attention'
@@ -14,12 +14,30 @@ export function ProjectModal() {
   const { data: portfolio } = usePortfolio()
   const [shown, setShown] = useState<ProjectRef | null>(project)
   const [closing, setClosing] = useState(false)
+  const [scrolled, setScrolled] = useState(false)
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const opener = useRef<HTMLElement | null>(null)
 
   if (project && project !== shown) {
+    if (project.projectId !== shown?.projectId) setScrolled(false)
     setShown(project)
     setClosing(false)
   }
   if (!project && shown && !closing) setClosing(true)
+
+  const isOpen = !!project
+  useEffect(() => {
+    if (!isOpen) return
+    const dialog = dialogRef.current
+    const active = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    opener.current = active
+    if (!active?.matches('input, textarea, select, [contenteditable="true"]')) dialog?.focus({ preventScroll: true })
+    return () => {
+      const current = document.activeElement
+      const stillInside = !current || current === document.body || !!dialog?.contains(current)
+      if (stillInside && opener.current?.isConnected) opener.current.focus({ preventScroll: true })
+    }
+  }, [isOpen])
 
   useEffect(() => {
     if (!project) return
@@ -42,7 +60,9 @@ export function ProjectModal() {
         )}
       />
       <div
+        ref={dialogRef}
         role="dialog"
+        tabIndex={-1}
         aria-label={summary?.title}
         onAnimationEnd={(e) => {
           if (closing && e.target === e.currentTarget) {
@@ -51,22 +71,27 @@ export function ProjectModal() {
           }
         }}
         className={cn(
-          'absolute inset-3 mx-auto flex max-w-4xl flex-col overflow-hidden rounded-2xl border bg-background shadow-xl fill-mode-forwards md:inset-6',
+          'absolute inset-3 mx-auto flex max-w-4xl flex-col overflow-hidden rounded-2xl border bg-background shadow-xl outline-none fill-mode-forwards md:inset-6',
           closing
             ? 'animate-out fade-out zoom-out-95 slide-out-to-bottom-4 duration-200 ease-in'
             : 'animate-in fade-in zoom-in-95 slide-in-from-bottom-6 duration-300 ease-out',
         )}
       >
         <div className="flex h-12 shrink-0 items-center justify-between gap-3 border-b px-4 md:px-6">
-          <span className="truncate text-sm text-muted-foreground">
-            {summary ? `${summary.company} · ${summary.period}` : ''}
-          </span>
+          {scrolled && summary ? (
+            <span className="truncate text-sm font-medium animate-in fade-in duration-200">{summary.title}</span>
+          ) : (
+            <span className="truncate text-sm text-muted-foreground">
+              {summary ? `${summary.company} · ${summary.period}` : ''}
+            </span>
+          )}
           <Button variant="ghost" size="icon-sm" onClick={closeProject} aria-label="닫기">
             <X />
           </Button>
         </div>
         <div
           data-stage
+          onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 100)}
           onWheel={markActivity}
           onTouchMove={markActivity}
           onPointerDown={markActivity}

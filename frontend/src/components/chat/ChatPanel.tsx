@@ -1,4 +1,4 @@
-import { PanelRightClose, Sparkles } from 'lucide-react'
+import { MessageCircle, PanelRightClose } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { ChatMessage } from '@/components/chat/ChatMessage'
 import { Composer } from '@/components/Composer'
@@ -52,16 +52,16 @@ export function ChatPanel() {
     <aside className="fixed inset-0 z-30 flex animate-in flex-col bg-background duration-300 fade-in slide-in-from-right-8 motion-reduce:animate-none md:static md:z-auto md:w-[400px] md:shrink-0 md:border-l">
       <div className="flex h-12 shrink-0 items-center justify-between border-b px-4">
         <div className="flex items-center gap-2 text-sm font-medium">
-          <Sparkles className="size-4" />
-          AI 안내
-          {mode === 'fallback' && <Badge className="bg-amber-50 text-amber-700">검색 모드</Badge>}
+          <MessageCircle className="size-4" />
+          질문하기
+          {mode === 'fallback' && <Badge className="bg-muted text-muted-foreground">검색 결과로 안내 중</Badge>}
         </div>
         <Button variant="ghost" size="icon-sm" onClick={() => setChatOpen(false)} aria-label="채팅 닫기">
           <PanelRightClose />
         </Button>
       </div>
 
-      <div ref={listRef} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
+      <div ref={listRef} onScroll={onScroll} role="log" aria-live="polite" aria-label="대화" className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
         {hasMessages ? (
           <div ref={contentRef} className="space-y-5">
             {messageIds.map((id) => (
@@ -70,11 +70,10 @@ export function ChatPanel() {
           </div>
         ) : (
           <div className="flex h-full flex-col items-center justify-center text-center text-sm text-muted-foreground">
-            <Sparkles className="mb-3 size-6" />
             <p>
               프로젝트, 경력, 기술에 대해 편하게 물어봐 주세요.
               <br />
-              답변과 함께 관련 화면을 열어 드립니다.
+              답변에서 밑줄 친 문장을 누르면 관련 화면이 열립니다.
             </p>
           </div>
         )}
@@ -82,9 +81,9 @@ export function ChatPanel() {
 
       <div className="shrink-0 border-t p-3">
         {!hasMessages && (
-          <div className="mb-2 flex gap-1.5 overflow-x-auto pb-1">
+          <div className="mb-2 flex flex-wrap gap-1.5">
             {SUGGESTIONS.map((s) => (
-              <Button key={s} variant="outline" size="xs" className="shrink-0 rounded-full text-muted-foreground" onClick={() => send(s, 'suggestion')}>
+              <Button key={s} variant="outline" size="xs" className="text-muted-foreground" onClick={() => send(s, 'suggestion')}>
                 {s}
               </Button>
             ))}

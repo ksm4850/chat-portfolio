@@ -125,6 +125,8 @@
     }
   body {
     @apply bg-background text-foreground;
+    word-break: keep-all;
+    overflow-wrap: break-word;
     }
   button:not(:disabled), [role="button"]:not(:disabled) {
     cursor: pointer;
@@ -134,13 +136,20 @@
     }
 }
 
-@keyframes anchor-highlight {
-  0%, 60% { background-color: oklch(0.95 0.08 95); box-shadow: 0 0 0 3px oklch(0.85 0.15 90); }
-  100% { background-color: transparent; box-shadow: 0 0 0 0 transparent; }
+@keyframes anchor-underline {
+  from { background-size: 0% 2px; }
+  to { background-size: 100% 2px; }
 }
 
-.anchor-highlight {
-  animation: anchor-highlight 2.6s ease-out;
+.anchor-highlight > :is(h2, h3) {
+  width: fit-content;
+  padding-bottom: 2px;
+  background: linear-gradient(currentColor, currentColor) no-repeat 0 100% / 100% 2px;
+  animation: anchor-underline 0.7s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anchor-highlight > :is(h2, h3) { animation: none; }
 }
 
 /* transform 을 쓰면 모바일에서 fixed 자식(채팅 패널)의 기준이 애니메이션이 끝날 때 바뀌어 튄다. */
@@ -158,8 +167,11 @@
 }
 
 ::highlight(guide-quote) {
-  background-color: oklch(0.92 0.14 95);
+  background-color: transparent;
   color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
 }
 
 [data-anchor] {

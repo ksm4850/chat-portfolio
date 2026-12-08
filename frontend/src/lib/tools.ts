@@ -86,7 +86,7 @@ function focusSection(section: HTMLElement) {
 }
 
 function pulseSection(section: HTMLElement) {
-  section.classList.remove('anchor-highlight')
+  section.closest('[data-view-key]')?.querySelectorAll('.anchor-highlight').forEach((el) => el.classList.remove('anchor-highlight'))
   void section.offsetWidth
   section.classList.add('anchor-highlight')
 }
@@ -100,11 +100,19 @@ const implementations: Record<ToolName, (args: never) => Promise<void>> = {
     const current: View = ui.project ? { name: 'project', ...ui.project } : ui.page
     if (viewKey(current) !== viewKey(next)) clearQuote()
     const opening = next.name === 'project' && !ui.project
+    const sameProject = next.name === 'project' && ui.project?.projectId === next.projectId
     if (next.name === 'project') ui.openProject({ projectId: next.projectId, tab: next.tab })
     else ui.setPage(next)
     const root = await waitFor<HTMLElement>(`[data-view-key="${CSS.escape(viewKey(next))}"][data-ready="true"]`)
     if (opening) await sleep(MODAL_OPEN_MS)
-    root.closest('[data-stage]')?.scrollTo({ top: 0, behavior: 'smooth' })
+    const stage = root.closest('[data-stage]')
+    const anchor = sameProject ? root.querySelector('[data-tabs-anchor]') : null
+    if (stage && anchor) {
+      const top = anchor.getBoundingClientRect().top - stage.getBoundingClientRect().top + stage.scrollTop
+      if (stage.scrollTop > top) stage.scrollTo({ top, behavior: 'smooth' })
+    } else {
+      stage?.scrollTo({ top: 0, behavior: 'smooth' })
+    }
   },
   highlight: async ({ anchor, quote }: HighlightArgs) => {
     const section = await waitFor<HTMLElement>(`[data-anchor="${CSS.escape(anchor)}"]`)
