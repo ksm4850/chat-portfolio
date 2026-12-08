@@ -28,12 +28,13 @@ export function ProjectModal() {
   const isOpen = !!project
   useEffect(() => {
     if (!isOpen) return
+    const dialog = dialogRef.current
     const active = document.activeElement instanceof HTMLElement ? document.activeElement : null
     opener.current = active
-    if (!active?.matches('input, textarea, select, [contenteditable="true"]')) dialogRef.current?.focus({ preventScroll: true })
+    if (!active?.matches('input, textarea, select, [contenteditable="true"]')) dialog?.focus({ preventScroll: true })
     return () => {
       const current = document.activeElement
-      const stillInside = !current || current === document.body || !!dialogRef.current?.contains(current)
+      const stillInside = !current || current === document.body || !!dialog?.contains(current)
       if (stillInside && opener.current?.isConnected) opener.current.focus({ preventScroll: true })
     }
   }, [isOpen])
