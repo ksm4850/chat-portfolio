@@ -86,6 +86,7 @@
 ```
 
 - `body`는 markdown 원문. 이미지·동영상 경로(md의 `![](medias/...)`, 프로젝트 `media`)는 미디어 디렉터리 기준 상대 경로 `medias/...`다.
+- md 이미지 문법이 `.mp4`·`.webm`을 가리키면 프론트는 `<video controls>`로 보여 준다.
 
 ### `GET /api/v1/portfolio/medias/{path}`
 
