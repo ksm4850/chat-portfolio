@@ -1,35 +1,80 @@
-import { useCallback, useEffect, useState } from 'react'
-import { NavLink, useParams } from 'react-router'
-import { RefreshCw, Save } from 'lucide-react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { NavLink, useNavigate, useParams } from 'react-router'
+import { Eye, Plus, RefreshCw, Save, Search } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { PageHeader } from '@/components/PageHeader'
 import { CatalogEditor } from '@/components/portfolio/CatalogEditor'
+import { addDoc, type ApplyCatalog } from '@/components/portfolio/catalogDocs'
+import { DocSettings } from '@/components/portfolio/DocSettings'
 import { ingested } from '@/components/portfolio/ingested'
 import { MarkdownEditor } from '@/components/portfolio/MarkdownEditor'
 import { MediaManager } from '@/components/portfolio/MediaManager'
 import { api } from '@/lib/api'
 import { toastError } from '@/lib/errors'
 import { cn } from '@/lib/utils'
-import type { SourceFile, SourceFileContent } from '@/lib/types'
+import type { Catalog, CatalogProject, SourceFile, SourceFileContent } from '@/lib/types'
 
 // md 파일명은 `.md` 로 끝나므로 겹치지 않는다.
 const CATALOG = 'catalog'
 const MEDIA = 'media'
 
-const fileLabel = (f: SourceFile) => (f.kind === 'note' ? `노트 · ${f.file}` : f.tabLabel)
+const navClass = ({ isActive }: { isActive: boolean }) =>
+  cn('flex items-center gap-1.5 rounded-md px-2 py-1 hover:bg-muted', isActive && 'bg-muted font-medium')
+
+const noteTitle = (f?: SourceFile) => f?.title ?? '제목 없는 문서'
 
 export function PortfolioPage() {
   const { file } = useParams()
-  const [files, setFiles] = useState<SourceFile[] | null>(null)
+  const navigate = useNavigate()
+  const [catalog, setCatalog] = useState<Catalog | null>(null)
+  const [files, setFiles] = useState<Map<string, SourceFile>>(new Map())
   const [reingesting, setReingesting] = useState(false)
+  const [busy, setBusy] = useState(false)
 
-  const loadFiles = useCallback(() => {
-    api.listSourceFiles().then(setFiles).catch(toastError)
+  const load = useCallback(() => {
+    Promise.all([api.getCatalog(), api.listSourceFiles()])
+      .then(([c, list]) => {
+        setCatalog(c)
+        setFiles(new Map(list.map((f) => [f.file, f])))
+      })
+      .catch(toastError)
   }, [])
-  useEffect(loadFiles, [loadFiles])
+  useEffect(load, [load])
+
+  const apply: ApplyCatalog = async (change, done) => {
+    if (!catalog) return false
+    setBusy(true)
+    try {
+      const result = await api.saveCatalog(change(catalog))
+      toast.success(done ? `${done} · ${ingested(result)}` : ingested(result))
+      load()
+      return true
+    } catch (e) {
+      toastError(e)
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function add(project: CatalogProject, kind: 'tab' | 'note', label: string) {
+    if (!catalog) return
+    let created = ''
+    const ok = await apply((c) => {
+      const result = addDoc(c, project.id, kind, label)
+      created = result.file
+      return result.catalog
+    }, '문서 추가')
+    if (!ok) return
+    // 검색만 문서는 목록에 제목(`# …`)으로 보이므로 이름을 첫 줄에 넣어 둔다.
+    if (kind === 'note') await api.saveSourceFile(created, `# ${label}\n`).catch(toastError)
+    load()
+    navigate(`/portfolio/${created}`)
+  }
 
   async function reingest() {
     setReingesting(true)
@@ -42,68 +87,132 @@ export function PortfolioPage() {
     }
   }
 
-  const projects = new Map<string, SourceFile[]>()
-  for (const f of files ?? []) projects.set(f.projectTitle, [...(projects.get(f.projectTitle) ?? []), f])
+  const current = file && catalog ? findDoc(catalog, file) : null
 
   return (
     <div className="flex h-full flex-col p-6">
       <PageHeader
         title="포트폴리오 원본"
-        description="DB 에 둔 카탈로그와 탭·노트 md. 저장하면 방문자 화면 섹션과 'me' 캐릭터 지식을 다시 수집한다."
+        description="👁 화면에 탭으로 보이는 문서, 🔍 화면에 없고 챗봇 검색에만 쓰는 문서. 저장하면 방문자 화면 섹션과 'me' 캐릭터 지식을 다시 수집한다."
         actions={
           <Button variant="outline" size="sm" onClick={reingest} disabled={reingesting}>
             <RefreshCw className={cn(reingesting && 'animate-spin')} /> 전체 재수집
           </Button>
         }
       />
-      <div className="mt-4 grid min-h-0 flex-1 grid-cols-[14rem_1fr] gap-4">
+      <div className="mt-4 grid min-h-0 flex-1 grid-cols-[15rem_1fr] gap-4">
         <nav className="overflow-y-auto rounded-lg border p-2 text-sm">
-          {[
-            [CATALOG, '카탈로그 (JSON)'],
-            [MEDIA, '이미지·동영상'],
-          ].map(([to, label]) => (
-            <NavLink
-              key={to}
-              to={`/portfolio/${to}`}
-              className={({ isActive }) => cn('block rounded-md px-2 py-1 hover:bg-muted', isActive && 'bg-muted font-medium')}
-            >
-              {label}
-            </NavLink>
-          ))}
+          <NavLink to={`/portfolio/${MEDIA}`} className={navClass}>
+            이미지·동영상
+          </NavLink>
+          <NavLink to={`/portfolio/${CATALOG}`} className={navClass}>
+            카탈로그 (JSON, 고급)
+          </NavLink>
           <div className="my-2 border-t" />
-          {files === null && <Skeleton className="h-40" />}
-          {[...projects].map(([project, tabs]) => (
-            <div key={project} className="mb-2">
-              <div className="px-2 py-1 text-xs font-medium text-muted-foreground">{project}</div>
-              {tabs.map((f) => (
-                <NavLink
-                  key={f.file}
-                  to={`/portfolio/${f.file}`}
-                  className={({ isActive }) =>
-                    cn('block rounded-md px-2 py-1 hover:bg-muted', isActive && 'bg-muted font-medium')
-                  }
-                >
-                  {fileLabel(f)}
+          {catalog === null && <Skeleton className="h-40" />}
+          {catalog?.projects.map((project) => (
+            <div key={project.id} className="mb-2">
+              <div className="px-2 py-1 text-xs font-medium text-muted-foreground">{project.title}</div>
+              {project.tabs.map((tab) => (
+                <NavLink key={tab.file} to={`/portfolio/${tab.file}`} className={navClass} title="화면에 탭으로 보인다">
+                  <Eye className="size-3.5 shrink-0 text-muted-foreground" />
+                  <span className="truncate">{tab.label}</span>
                 </NavLink>
               ))}
+              {(project.notes ?? []).map((note) => (
+                <NavLink key={note} to={`/portfolio/${note}`} className={navClass} title="화면에 없고 검색에만 쓴다">
+                  <Search className="size-3.5 shrink-0 text-muted-foreground" />
+                  <span className="truncate text-muted-foreground">{noteTitle(files.get(note))}</span>
+                </NavLink>
+              ))}
+              <AddDoc disabled={busy} onAdd={(kind, label) => add(project, kind, label)} />
             </div>
           ))}
         </nav>
         {file === CATALOG ? (
-          <CatalogEditor onSaved={loadFiles} />
+          <CatalogEditor onSaved={load} />
         ) : file === MEDIA ? (
           <MediaManager />
-        ) : file ? (
-          <SourceEditor key={file} file={file} />
+        ) : file && current ? (
+          <SourceEditor key={file} file={file} header={
+              // 저장 뒤 종류·이름·순서가 바뀌면 입력 상태를 새로 잡는다.
+              <DocSettings
+                key={`${current.kind}:${current.index}:${current.project.tabs[current.index]?.label ?? ''}`}
+                {...current}
+                busy={busy}
+                apply={apply}
+              />
+            } />
+        ) : file && catalog ? (
+          <p className="text-sm text-muted-foreground">카탈로그에 없는 문서다. 왼쪽에서 다시 고른다.</p>
         ) : (
-          <p className="text-sm text-muted-foreground">왼쪽에서 카탈로그·미디어나 탭·노트를 고른다.</p>
+          <p className="text-sm text-muted-foreground">왼쪽에서 문서를 고른다. 아래 + 로 새 문서를 붙인다.</p>
         )}
       </div>
     </div>
   )
 }
 
-function SourceEditor({ file }: { file: string }) {
+function findDoc(catalog: Catalog, file: string) {
+  for (const project of catalog.projects) {
+    const index = project.tabs.findIndex((t) => t.file === file)
+    if (index >= 0) return { project, file, kind: 'tab' as const, index }
+    if (project.notes?.includes(file)) return { project, file, kind: 'note' as const, index: -1 }
+  }
+  return null
+}
+
+function AddDoc({ disabled, onAdd }: { disabled: boolean; onAdd: (kind: 'tab' | 'note', label: string) => void }) {
+  const [open, setOpen] = useState(false)
+  const [label, setLabel] = useState('')
+  const submit = (kind: 'tab' | 'note') => {
+    const name = label.trim()
+    if (!name) return
+    onAdd(kind, name)
+    setLabel('')
+    setOpen(false)
+  }
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="flex w-full items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted"
+      >
+        <Plus className="size-3.5" /> 문서 추가
+      </button>
+    )
+  }
+  return (
+    <div className="space-y-1.5 rounded-md border p-2">
+      <Input
+        autoFocus
+        value={label}
+        onChange={(e) => setLabel(e.target.value)}
+        onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}
+        placeholder="이름 (탭 이름이나 문서 제목)"
+        className="h-7 text-xs"
+      />
+      <div className="flex gap-1">
+        <Button size="sm" className="h-7 flex-1 text-xs" disabled={disabled || !label.trim()} onClick={() => submit('tab')}>
+          <Eye /> 화면 탭
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          className="h-7 flex-1 text-xs"
+          disabled={disabled || !label.trim()}
+          onClick={() => submit('note')}
+        >
+          <Search /> 검색만
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+function SourceEditor({ file, header }: { file: string; header: ReactNode }) {
   const [source, setSource] = useState<SourceFileContent | null>(null)
   const [content, setContent] = useState('')
   const [saving, setSaving] = useState(false)
@@ -143,11 +252,9 @@ function SourceEditor({ file }: { file: string }) {
 
   return (
     <div className="flex min-h-0 flex-col gap-2">
+      {header}
       <div className="flex items-center gap-2">
         <Badge variant="outline">{source.file}</Badge>
-        <span className="truncate text-sm text-muted-foreground">
-          {source.projectTitle} › {source.kind === 'note' ? '노트 (화면에 없고 챗봇만 쓴다)' : source.tabLabel}
-        </span>
         {dirty && <Badge variant="secondary">변경됨</Badge>}
         <div className="ml-auto flex gap-2">
           <Button variant="outline" size="sm" disabled={!dirty || saving} onClick={() => setContent(source.content)}>

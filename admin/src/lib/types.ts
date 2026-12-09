@@ -46,6 +46,8 @@ export type SourceFile = {
   file: string
   source: string
   kind: 'tab' | 'note'
+  /** md 첫 줄의 `# 제목` */
+  title: string | null
   projectId: string
   projectTitle: string
   /** 노트는 null */
@@ -54,6 +56,11 @@ export type SourceFile = {
 }
 
 export type SourceFileContent = SourceFile & { content: string }
+
+/** 카탈로그 중 문서 구성에 쓰는 부분. 나머지 필드는 그대로 둔다. */
+export type CatalogTab = { id: string; label: string; file: string }
+export type CatalogProject = { id: string; title: string; tabs: CatalogTab[]; notes?: string[]; [key: string]: unknown }
+export type Catalog = { projects: CatalogProject[]; [key: string]: unknown }
 
 /** references: 이 파일을 가리키는 md 파일명, 카탈로그면 'catalog'. 비면 아무도 안 쓴다. */
 export type MediaFile = { path: string; size: number; references: string[] }
