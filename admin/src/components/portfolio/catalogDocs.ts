@@ -39,15 +39,22 @@ function tabIdFor(project: CatalogProject, file: string): string {
   return `doc-${shortId()}`
 }
 
+/** 화면이 옛 상태일 수 있어, 바꾸려는 최신 카탈로그에서 문서가 그 자리에 있는지 확인한다. */
+function expect(found: boolean) {
+  if (!found) throw new CatalogRuleError('그사이 문서 구성이 바뀌었다. 목록을 다시 확인한다.')
+}
+
 export const toNote = (catalog: Catalog, projectId: string, file: string) =>
-  update(catalog, projectId, (p) => ({ ...p, tabs: p.tabs.filter((t) => t.file !== file), notes: [...p.notes!, file] }))
+  update(catalog, projectId, (p) => {
+    expect(p.tabs.some((t) => t.file === file))
+    return { ...p, tabs: p.tabs.filter((t) => t.file !== file), notes: [...p.notes!, file] }
+  })
 
 export const toTab = (catalog: Catalog, projectId: string, file: string, label: string) =>
-  update(catalog, projectId, (p) => ({
-    ...p,
-    notes: p.notes!.filter((n) => n !== file),
-    tabs: [...p.tabs, { id: tabIdFor(p, file), label, file }],
-  }))
+  update(catalog, projectId, (p) => {
+    expect(p.notes!.includes(file))
+    return { ...p, notes: p.notes!.filter((n) => n !== file), tabs: [...p.tabs, { id: tabIdFor(p, file), label, file }] }
+  })
 
 export const renameTab = (catalog: Catalog, projectId: string, file: string, label: string) =>
   update(catalog, projectId, (p) => ({ ...p, tabs: p.tabs.map((t) => (t.file === file ? { ...t, label } : t)) }))
@@ -64,11 +71,10 @@ export const moveTab = (catalog: Catalog, projectId: string, file: string, delta
 
 /** 프로젝트 목록에서만 뺀다. md 내용은 서버에 남는다. */
 export const removeDoc = (catalog: Catalog, projectId: string, file: string) =>
-  update(catalog, projectId, (p) => ({
-    ...p,
-    tabs: p.tabs.filter((t) => t.file !== file),
-    notes: p.notes!.filter((n) => n !== file),
-  }))
+  update(catalog, projectId, (p) => {
+    expect(p.tabs.some((t) => t.file === file) || p.notes!.includes(file))
+    return { ...p, tabs: p.tabs.filter((t) => t.file !== file), notes: p.notes!.filter((n) => n !== file) }
+  })
 
 /** 서버가 받는 md 파일명 최대 길이(backend `MarkdownFileName`) */
 const FILE_NAME_MAX = 40

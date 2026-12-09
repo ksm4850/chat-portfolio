@@ -132,6 +132,16 @@ class PortfolioService:
                     raise InvalidPortfolioSourceError(f"노트가 빌릴 섹션이 없다: {note}")
                 drafts.append(self._note(project, tab, anchor, note, _markdown(source, note)))
 
+        # anchor 는 `{projectId}-{tabId}-{n}` 이라 다른 프로젝트·탭에서 겹칠 수 있다.
+        # 기억 청크를 바꾸기 전에 막아야 화면 섹션과 기억이 어긋나지 않는다.
+        seen: set[str] = set()
+        for row in rows:
+            if row.anchor in seen:
+                raise InvalidPortfolioSourceError(
+                    f"섹션 위치(anchor)가 겹친다: {row.anchor}. 프로젝트·탭 id 를 바꾼다."
+                )
+            seen.add(row.anchor)
+
         chunks = await self._knowledge.replace_documents(character.id, SOURCE_PREFIX, drafts)
         async with self._db.transaction() as session:
             data = source.catalog.model_dump(by_alias=True, mode="json")

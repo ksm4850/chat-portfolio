@@ -169,6 +169,24 @@ async def test_invalid_catalog_is_not_saved(service: PortfolioService) -> None:
     assert (await service.read_catalog()) == content_source().catalog
 
 
+async def test_overlapping_anchor_is_rejected_before_memory_changes(
+    service: PortfolioService, knowledge: FakeKnowledge
+) -> None:
+    catalog = await service.read_catalog()
+    relay = next(p for p in catalog.projects if p.id == "relay")
+    # 프로젝트 relay 의 탭 "x-overview" 와 프로젝트 "relay-x" 의 탭 "overview" 는 anchor 가 같다.
+    relay.tabs.append(relay.tabs[0].model_copy(update={"id": "x-overview", "file": FILE}))
+    catalog.projects.append(
+        relay.model_copy(update={"id": "relay-x", "tabs": [relay.tabs[0]], "notes": []})
+    )
+
+    with pytest.raises(InvalidPortfolioSourceError, match="relay-x-overview-1"):
+        await service.update_catalog(catalog)
+
+    assert knowledge.replaced == []
+    assert (await service.read_catalog()) == content_source().catalog
+
+
 async def test_media_save_list_delete(service: PortfolioService, media_dir: Path) -> None:
     saved = await service.save_media("new/shot.png", b"png")
 

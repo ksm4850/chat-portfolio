@@ -34,6 +34,11 @@ export function PortfolioPage() {
   const [files, setFiles] = useState<Map<string, SourceFile>>(new Map())
   const [reingesting, setReingesting] = useState(false)
   const [busy, setBusy] = useState(false)
+  // 비동기 작업이 끝났을 때 사용자가 그사이 다른 문서를 열었는지 본다.
+  const openFile = useRef(file)
+  useEffect(() => {
+    openFile.current = file
+  }, [file])
 
   // 다시 불러오기가 겹치면 마지막에 시작한 요청의 결과만 반영한다.
   const loadSeq = useRef(0)
@@ -71,6 +76,7 @@ export function PortfolioPage() {
 
   async function add(project: CatalogProject, kind: 'tab' | 'note', label: string) {
     if (!catalog) return
+    const startedOn = openFile.current
     let created = ''
     const ok = await apply((c) => {
       const result = addDoc(c, project.id, kind, label)
@@ -88,7 +94,7 @@ export function PortfolioPage() {
       }
       await load()
     }
-    navigate(`/portfolio/${created}`)
+    if (openFile.current === startedOn) navigate(`/portfolio/${created}`)
   }
 
   async function reingest() {
