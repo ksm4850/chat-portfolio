@@ -64,11 +64,12 @@ async def test_media_write_list_delete(tmp_path: Path) -> None:
     assert await media.delete("a/b.png") is False
 
 
-async def test_media_write_new_picks_free_name(tmp_path: Path) -> None:
+async def test_media_write_content_reuses_file_with_same_key(tmp_path: Path) -> None:
     media = MediaDirectory(tmp_path, EXTENSIONS)
 
-    paths = [await media.write_new("a", "b", ".png", bytes([n])) for n in range(3)]
+    first = await media.write_content("a", "day1-k1.png", "k1", b"one")
+    again = await media.write_content("a", "day2-k1.png", "k1", b"one")
+    other = await media.write_content("a", "day2-k2.png", "k2", b"two")
 
-    assert paths == ["a/b.png", "a/b-1.png", "a/b-2.png"]
-    assert (tmp_path / "a" / "b-2.png").read_bytes() == bytes([2])
-    assert sorted(p.name for p in (tmp_path / "a").iterdir()) == ["b-1.png", "b-2.png", "b.png"]
+    assert (first, again, other) == ("a/day1-k1.png", "a/day1-k1.png", "a/day2-k2.png")
+    assert sorted(p.name for p in (tmp_path / "a").iterdir()) == ["day1-k1.png", "day2-k2.png"]

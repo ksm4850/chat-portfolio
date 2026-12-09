@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import os
 import tempfile
 from dataclasses import dataclass
@@ -35,14 +36,14 @@ class MediaDirectory:
     async def write(self, name: str, data: bytes) -> None:
         await asyncio.to_thread(self._write, self._target(name), data)
 
-    async def write_new(self, directory: str, stem: str, suffix: str, data: bytes) -> str:
-        """`directory/stem{suffix}` 에 쓴다. 이미 있으면 `stem-1`, `stem-2` 처럼 비는 이름을 찾는다.
+    async def write_content(self, directory: str, name: str, key: str, data: bytes) -> str:
+        """`directory/name` 에 쓴다. 이름에 `key` 가 든 파일이 있으면 쓰지 않고 그 경로를 준다.
 
-        쓴 파일의 루트 기준 상대 경로를 돌려준다. 기존 파일은 덮어쓰지 않는다.
+        `key` 는 내용 해시라 같은 내용은 한 번만 저장된다. 루트 기준 상대 경로를 준다.
         """
         prefix = f"{directory}/" if directory else ""
-        target = self._target(f"{prefix}{stem}{suffix}")
-        return await asyncio.to_thread(self._write_new, target, stem, suffix, data)
+        target = self._target(f"{prefix}{name}")
+        return await asyncio.to_thread(self._write_content, target, key, data)
 
     async def delete(self, name: str) -> bool:
         path = await self.find(name)
@@ -90,21 +91,23 @@ class MediaDirectory:
             raise InvalidFileNameError(name)
         return path
 
-    def _write_new(self, target: Path, stem: str, suffix: str, data: bytes) -> str:
+    def _write_content(self, target: Path, key: str, data: bytes) -> str:
+        root = self._root.resolve()
+        if target.parent.is_dir():
+            existing = next(
+                (p for p in target.parent.glob(f"*{key}{target.suffix}") if p.is_file()), None
+            )
+            if existing is not None:
+                return existing.relative_to(root).as_posix()
         target.parent.mkdir(parents=True, exist_ok=True)
-        fd, temp = tempfile.mkstemp(dir=target.parent, prefix=f".{stem}.", suffix=".tmp")
+        fd, temp = tempfile.mkstemp(dir=target.parent, prefix=f".{target.stem}.", suffix=".tmp")
         try:
             with os.fdopen(fd, "wb") as file:
                 file.write(data)
-            for n in range(1000):
-                path = target if n == 0 else target.with_name(f"{stem}-{n}{suffix}")
-                try:
-                    # link 는 대상이 있으면 실패하므로 동시에 올려도 서로 덮어쓰지 않는다.
-                    os.link(temp, path)
-                except FileExistsError:
-                    continue
-                return path.relative_to(self._root.resolve()).as_posix()
-            raise FileExistsError(target)
+            # 대상이 있으면 실패하므로 같은 내용을 동시에 올려도 한 파일만 남는다.
+            with contextlib.suppress(FileExistsError):
+                os.link(temp, target)
+            return target.relative_to(root).as_posix()
         finally:
             Path(temp).unlink(missing_ok=True)
 

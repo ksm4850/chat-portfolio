@@ -1,4 +1,6 @@
+import re
 import shutil
+import unicodedata
 import uuid
 from collections.abc import Sequence
 from datetime import UTC, datetime
@@ -177,18 +179,32 @@ async def test_media_save_list_delete(service: PortfolioService, media_dir: Path
     assert not (media_dir / "new" / "shot.png").exists()
 
 
-async def test_upload_never_overwrites_and_cleans_name(
+async def test_upload_names_by_content_and_reuses_same_content(
     service: PortfolioService, media_dir: Path
 ) -> None:
-    first = await service.upload_media("relay", "화면 캡처 (1).PNG", b"one")
-    second = await service.upload_media("relay", "화면 캡처 (1).PNG", b"two")
-    hidden = await service.upload_media("../.x/ a b /", ".hidden.png", b"three")
+    nfd_dir = unicodedata.normalize("NFD", "../.x/ 한글 폴더 /")
+    first = await service.upload_media("relay", "스크린샷 1.PNG", b"one")
+    same = await service.upload_media("relay", "다른 이름.png", b"one")
+    other = await service.upload_media("relay", "스크린샷 1.PNG", b"two")
+    nested = await service.upload_media(nfd_dir, "a.png", b"three")
 
-    assert first.path == "relay/화면-캡처-1.png"
-    assert second.path == "relay/화면-캡처-1-1.png"
-    assert hidden.path == "x/a-b/hidden.png"
+    assert re.fullmatch(r"relay/\d{8}-[0-9a-f]{12}\.png", first.path)
+    assert same.path == first.path
+    assert other.path != first.path
     assert (media_dir / first.path).read_bytes() == b"one"
-    assert (media_dir / second.path).read_bytes() == b"two"
+    assert (media_dir / other.path).read_bytes() == b"two"
+    assert nested.path.startswith("x/한글-폴더/")
+    assert unicodedata.is_normalized("NFC", nested.path)
+    assert len(list((media_dir / "relay").iterdir())) == 2
+
+
+async def test_media_paths_are_compared_as_nfc(service: PortfolioService) -> None:
+    saved = await service.save_media("한글/그림.png", b"x")
+    nfd = unicodedata.normalize("NFD", saved.path)
+
+    assert (await service.media_file(nfd)).name == "그림.png"
+    await service.delete_media(nfd)
+    assert [m.path for m in await service.list_media()] == ["sample/diagram.png"]
 
 
 @pytest.mark.parametrize("filename", ["x.svg", "x", "x.png.exe"])
@@ -198,13 +214,15 @@ async def test_upload_rejects_extension(service: PortfolioService, filename: str
 
 
 async def test_media_lists_references(service: PortfolioService) -> None:
-    await service.upload_media("relay", "unused.png", b"x")
-    await service.update_source_file(FILE, "## 그림\n\n![구성](medias/relay/unused.png)\n")
+    used = await service.upload_media("relay", "used.png", b"x")
+    unused = await service.upload_media("relay", "unused.png", b"y")
+    await service.update_source_file(FILE, f"## 그림\n\n![구성](medias/{used.path})\n")
 
     media = {m.path: m.references for m in await service.list_media()}
 
     assert media["sample/diagram.png"] == ["catalog", "infra-overview.md"]
-    assert media["relay/unused.png"] == [FILE]
+    assert media[used.path] == [FILE]
+    assert media[unused.path] == []
 
 
 @pytest.mark.parametrize("path", ["../x.png", "a/.hidden.png", "a/x.svg", "/abs.png", "a/x"])
@@ -285,13 +303,13 @@ def test_admin_media_api(api: TestClient) -> None:
         files={"file": ("shot.png", b"png", "image/png")},
     )
     assert created.status_code == 201
-    assert created.json()["path"] == "relay/shot.png"
+    assert created.json()["path"].startswith("relay/")
     again = api.post(
         "/api/v1/admin/portfolio/medias",
         data={"dir": "relay"},
-        files={"file": ("shot.png", b"png", "image/png")},
+        files={"file": ("other.png", b"png", "image/png")},
     )
-    assert again.json()["path"] == "relay/shot-1.png"
+    assert again.json()["path"] == created.json()["path"]
 
     bad = api.put(
         "/api/v1/admin/portfolio/medias/x.svg", files={"file": ("x.svg", b"<svg/>", "image/svg")}

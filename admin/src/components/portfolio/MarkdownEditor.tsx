@@ -103,7 +103,8 @@ export function MarkdownEditor({
         let replacement = ''
         try {
           const saved = await api.uploadMedia(latest.current.uploadDir, file)
-          const alt = file.name.replace(/\.[^.]+$/, '')
+          // 저장 이름은 서버가 정하므로 원래 파일명은 alt 로 남긴다. macOS 한글 이름(NFD)은 NFC 로.
+          const alt = file.name.normalize('NFC').replace(/\.[^.]+$/, '')
           replacement = `![${alt}](medias/${saved.path})`
         } catch (e) {
           toastError(e)

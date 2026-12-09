@@ -73,7 +73,7 @@ export function MediaManager() {
         <Button size="sm" disabled={uploading} onClick={() => input.current?.click()}>
           <Upload /> {uploading ? '업로드 중…' : '업로드'}
         </Button>
-        <span className="text-xs text-muted-foreground">같은 이름이 있으면 -1 을 붙인다. 파일당 30MB까지.</span>
+        <span className="text-xs text-muted-foreground">이름은 서버가 날짜-내용 해시로 정하고, 같은 내용은 한 번만 저장한다. 파일당 30MB까지.</span>
       </div>
       {files === null ? (
         <Skeleton className="h-40" />

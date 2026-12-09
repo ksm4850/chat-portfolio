@@ -1,6 +1,9 @@
 import asyncio
+import hashlib
 import re
+import unicodedata
 from collections import defaultdict
+from datetime import UTC, datetime
 from pathlib import Path
 
 from src.infrastructure.database import Database
@@ -192,7 +195,7 @@ class PortfolioService:
 
     async def media_file(self, path: str) -> Path:
         """`medias/` 아래 경로(예: play/cq-graph.png)의 실제 파일."""
-        found = await self._media.find(path)
+        found = await self._media.find(_nfc(path))
         if found is None:
             raise MediaNotFoundError()
         return found
@@ -205,18 +208,20 @@ class PortfolioService:
         ]
 
     async def upload_media(self, directory: str, filename: str, data: bytes) -> MediaRead:
-        """`directory` 아래에 새 파일로 올린다. 같은 이름이 있으면 `-1` 을 붙여 덮어쓰지 않는다."""
+        """`directory` 아래에 `{날짜}-{내용 해시}.{확장자}` 로 올린다.
+
+        원래 파일명은 확장자만 쓴다. 같은 폴더에 같은 내용이 있으면 새로 쓰지 않고 그 파일을 준다.
+        """
         if len(data) > MEDIA_MAX_BYTES:
             raise MediaTooLargeError()
-        name = Path(filename)
-        suffix = name.suffix.lower()
+        suffix = Path(filename).suffix.lower()
         if suffix not in MEDIA_EXTENSIONS:
             raise InvalidMediaPathError()
-        folder = "/".join(part for part in map(_safe_name, directory.split("/")) if part)
+        folder = "/".join(part for part in map(_safe_name, _nfc(directory).split("/")) if part)
+        digest = hashlib.sha256(data).hexdigest()[:12]
+        name = f"{datetime.now(UTC):%Y%m%d}-{digest}{suffix}"
         try:
-            path = await self._media.write_new(
-                folder, _safe_name(name.stem) or "file", suffix, data
-            )
+            path = await self._media.write_content(folder, name, digest, data)
         except InvalidFileNameError as exc:
             raise InvalidMediaPathError() from exc
         logger.info("미디어 업로드", extra={"path": path, "size": len(data)})
@@ -226,7 +231,7 @@ class PortfolioService:
         if len(data) > MEDIA_MAX_BYTES:
             raise MediaTooLargeError()
         try:
-            await self._media.write(path, data)
+            await self._media.write(_nfc(path), data)
         except InvalidFileNameError as exc:
             raise InvalidMediaPathError() from exc
         logger.info("미디어 저장", extra={"path": path, "size": len(data)})
@@ -241,14 +246,14 @@ class PortfolioService:
         for project in source.catalog.projects:
             for media in project.media:
                 if media.startswith(f"{MEDIA_DIR}/"):
-                    references[media.removeprefix(f"{MEDIA_DIR}/")].append(CATALOG_REFERENCE)
+                    references[_nfc(media.removeprefix(f"{MEDIA_DIR}/"))].append(CATALOG_REFERENCE)
         for file, markdown in sorted(source.files.items()):
-            for path in dict.fromkeys(_MEDIA_LINK.findall(markdown)):
+            for path in dict.fromkeys(map(_nfc, _MEDIA_LINK.findall(markdown))):
                 references[path].append(file)
         return {path: list(dict.fromkeys(files)) for path, files in references.items()}
 
     async def delete_media(self, path: str) -> None:
-        if not await self._media.delete(path):
+        if not await self._media.delete(_nfc(path)):
             raise MediaNotFoundError()
         logger.info("미디어 삭제", extra={"path": path})
 
@@ -402,6 +407,11 @@ def _find_file(catalog: SourceCatalog, file: str) -> SourceFileRead:
     if found is None:
         raise SourceFileNotFoundError()
     return found
+
+
+def _nfc(text: str) -> str:
+    """macOS 가 넘기는 한글 파일명(NFD)을 NFC 로 맞춘다. 경로는 NFC 로만 저장·비교한다."""
+    return unicodedata.normalize("NFC", text)
 
 
 def _safe_name(name: str) -> str:

@@ -120,9 +120,9 @@ async def upload_media(
     directory: str = Form("", alias="dir"),
     service: PortfolioService = Depends(Provide[AppContainer.portfolio.service]),
 ) -> MediaRead:
-    """`medias/{dir}/` 아래에 새 파일로 올린다. 같은 이름이 있으면 `-1` 을 붙인다.
+    """`medias/{dir}/{날짜}-{내용 해시}.{확장자}` 로 올린다. 덮어쓰지 않는다.
 
-    파일명의 공백·특수문자는 `-` 로 바꾼다. 응답의 `path` 를 md 에 `medias/{path}` 로 쓴다.
+    같은 폴더에 같은 내용이 있으면 그 경로를 준다. 응답 `path` 를 md 에 `medias/{path}` 로 쓴다.
     """
     data = await file.read(MEDIA_MAX_BYTES + 1)
     return await service.upload_media(directory, file.filename or "", data)
