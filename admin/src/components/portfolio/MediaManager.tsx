@@ -2,17 +2,15 @@ import { useEffect, useRef, useState } from 'react'
 import { Copy, Trash2, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import { ConfirmButton } from '@/components/ConfirmButton'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { api } from '@/lib/api'
 import { toastError } from '@/lib/errors'
-import { MEDIA_URL } from '@/lib/media'
+import { MEDIA_ACCEPT, MEDIA_MAX_BYTES, MEDIA_URL, isVideo } from '@/lib/media'
 import type { MediaFile } from '@/lib/types'
-
-const ACCEPT = '.png,.jpg,.jpeg,.gif,.webp,.mp4,.webm'
-const VIDEO = /\.(mp4|webm)$/i
 
 const size = (bytes: number) =>
   bytes < 1024 * 1024 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`
@@ -35,10 +33,12 @@ export function MediaManager() {
     setUploading(true)
     try {
       for (const file of selected) {
-        const path = dir ? `${dir}/${file.name}` : file.name
-        if (files?.some((f) => f.path === path) && !confirm(`${path} 를 덮어쓸까요?`)) continue
-        await api.uploadMedia(path, file)
-        toast.success(`업로드: medias/${path}`)
+        if (file.size > MEDIA_MAX_BYTES) {
+          toast.error(`30MB 를 넘는다: ${file.name}`)
+          continue
+        }
+        const saved = await api.uploadMedia(dir, file)
+        toast.success(`업로드: medias/${saved.path}`)
       }
     } catch (e) {
       toastError(e)
@@ -60,7 +60,7 @@ export function MediaManager() {
   }
 
   function copy(path: string) {
-    const snippet = VIDEO.test(path) ? `medias/${path}` : `![](medias/${path})`
+    const snippet = `![](medias/${path})`
     navigator.clipboard.writeText(snippet).then(() => toast.success(`복사: ${snippet}`), toastError)
   }
 
@@ -69,11 +69,11 @@ export function MediaManager() {
       <div className="flex items-center gap-2">
         <span className="text-sm text-muted-foreground">medias/</span>
         <Input value={folder} onChange={(e) => setFolder(e.target.value)} className="h-8 w-40" placeholder="폴더" />
-        <input ref={input} type="file" accept={ACCEPT} multiple hidden onChange={(e) => upload(e.target.files)} />
+        <input ref={input} type="file" accept={MEDIA_ACCEPT} multiple hidden onChange={(e) => upload(e.target.files)} />
         <Button size="sm" disabled={uploading} onClick={() => input.current?.click()}>
           <Upload /> {uploading ? '업로드 중…' : '업로드'}
         </Button>
-        <span className="text-xs text-muted-foreground">같은 경로는 덮어쓴다. 파일당 30MB까지.</span>
+        <span className="text-xs text-muted-foreground">같은 이름이 있으면 -1 을 붙인다. 파일당 30MB까지.</span>
       </div>
       {files === null ? (
         <Skeleton className="h-40" />
@@ -84,6 +84,7 @@ export function MediaManager() {
               <TableRow>
                 <TableHead className="w-24">미리보기</TableHead>
                 <TableHead>경로</TableHead>
+                <TableHead>쓰는 곳</TableHead>
                 <TableHead className="w-24">크기</TableHead>
                 <TableHead className="w-24" />
               </TableRow>
@@ -92,13 +93,20 @@ export function MediaManager() {
               {files.map((f) => (
                 <TableRow key={f.path}>
                   <TableCell>
-                    {VIDEO.test(f.path) ? (
+                    {isVideo(f.path) ? (
                       <video src={MEDIA_URL + f.path} className="h-12 w-20 rounded object-cover" muted />
                     ) : (
                       <img src={MEDIA_URL + f.path} alt="" loading="lazy" className="h-12 w-20 rounded object-cover" />
                     )}
                   </TableCell>
                   <TableCell className="font-mono text-xs">medias/{f.path}</TableCell>
+                  <TableCell className="text-xs">
+                    {f.references.length ? (
+                      f.references.map((r) => (r === 'catalog' ? '카탈로그' : r)).join(', ')
+                    ) : (
+                      <Badge variant="secondary">쓰는 곳 없음</Badge>
+                    )}
+                  </TableCell>
                   <TableCell className="text-xs text-muted-foreground">{size(f.size)}</TableCell>
                   <TableCell>
                     <div className="flex justify-end gap-1">
@@ -110,7 +118,11 @@ export function MediaManager() {
                         size="icon"
                         aria-label="삭제"
                         title={`medias/${f.path} 를 지울까요?`}
-                        description="md·카탈로그에서 가리키고 있으면 화면에서 깨진 이미지로 보인다."
+                        description={
+                          f.references.length
+                            ? `${f.references.join(', ')} 에서 쓰고 있다. 지우면 화면에서 깨진 이미지로 보인다.`
+                            : '어디에서도 쓰지 않는 파일이다.'
+                        }
                         onConfirm={() => remove(f.path)}
                       >
                         <Trash2 />

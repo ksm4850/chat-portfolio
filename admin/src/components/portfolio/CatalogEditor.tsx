@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import CodeMirror, { EditorView, keymap } from '@uiw/react-codemirror'
+import { json } from '@codemirror/lang-json'
 import { Save } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Textarea } from '@/components/ui/textarea'
 import { api } from '@/lib/api'
 import { toastError } from '@/lib/errors'
 import { ingested } from '@/components/portfolio/ingested'
@@ -24,6 +25,21 @@ export function CatalogEditor({ onSaved }: { onSaved: () => void }) {
   } catch (e) {
     parseError = (e as Error).message
   }
+
+  const onSave = useRef(() => {})
+  useEffect(() => {
+    onSave.current = () => {
+      if (dirty && !saving && parseError === null) save()
+    }
+  })
+  const extensions = useMemo(
+    () => [
+      json(),
+      EditorView.lineWrapping,
+      keymap.of([{ key: 'Mod-s', preventDefault: true, run: () => (onSave.current(), true) }]),
+    ],
+    [],
+  )
 
   useEffect(() => {
     api
@@ -76,11 +92,12 @@ export function CatalogEditor({ onSaved }: { onSaved: () => void }) {
         </div>
       </div>
       {parseError && <p className="text-sm text-destructive">JSON 오류: {parseError}</p>}
-      <Textarea
+      <CodeMirror
         value={text}
-        onChange={(e) => setText(e.target.value)}
-        className="min-h-0 flex-1 resize-none font-mono text-xs"
-        spellCheck={false}
+        onChange={setText}
+        extensions={extensions}
+        height="100%"
+        className="min-h-0 flex-1 overflow-hidden rounded-lg border text-xs [&_.cm-editor]:h-full"
       />
     </div>
   )

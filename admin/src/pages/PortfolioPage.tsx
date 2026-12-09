@@ -1,21 +1,17 @@
 import { useCallback, useEffect, useState } from 'react'
 import { NavLink, useParams } from 'react-router'
-import Markdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
 import { RefreshCw, Save } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Textarea } from '@/components/ui/textarea'
 import { PageHeader } from '@/components/PageHeader'
 import { CatalogEditor } from '@/components/portfolio/CatalogEditor'
 import { ingested } from '@/components/portfolio/ingested'
+import { MarkdownEditor } from '@/components/portfolio/MarkdownEditor'
 import { MediaManager } from '@/components/portfolio/MediaManager'
 import { api } from '@/lib/api'
 import { toastError } from '@/lib/errors'
-import { toMediaUrl } from '@/lib/media'
 import { cn } from '@/lib/utils'
 import type { SourceFile, SourceFileContent } from '@/lib/types'
 
@@ -146,12 +142,8 @@ function SourceEditor({ file }: { file: string }) {
   if (!source) return <Skeleton className="h-full" />
 
   return (
-    <Tabs defaultValue="edit" className="flex min-h-0 flex-col">
+    <div className="flex min-h-0 flex-col gap-2">
       <div className="flex items-center gap-2">
-        <TabsList>
-          <TabsTrigger value="edit">편집</TabsTrigger>
-          <TabsTrigger value="preview">미리보기</TabsTrigger>
-        </TabsList>
         <Badge variant="outline">{source.file}</Badge>
         <span className="truncate text-sm text-muted-foreground">
           {source.projectTitle} › {source.kind === 'note' ? '노트 (화면에 없고 챗봇만 쓴다)' : source.tabLabel}
@@ -166,24 +158,14 @@ function SourceEditor({ file }: { file: string }) {
           </Button>
         </div>
       </div>
-      <TabsContent value="edit" className="mt-2 min-h-0 flex-1">
-        <Textarea
-          value={content}
-          onChange={(e) => setContent(e.target.value)}
-          className="h-full resize-none font-mono text-xs"
-          spellCheck={false}
-        />
-      </TabsContent>
-      <TabsContent value="preview" className="mt-2 min-h-0 flex-1 overflow-y-auto rounded-lg border p-4">
-        <article className="prose prose-sm max-w-none">
-          <Markdown
-            remarkPlugins={[remarkGfm]}
-            components={{ img: ({ src, alt }) => <img src={toMediaUrl(src as string)} alt={alt ?? ''} loading="lazy" /> }}
-          >
-            {content}
-          </Markdown>
-        </article>
-      </TabsContent>
-    </Tabs>
+      <MarkdownEditor
+        value={content}
+        onChange={setContent}
+        onSave={() => {
+          if (dirty && !saving) save()
+        }}
+        uploadDir={source.projectId}
+      />
+    </div>
   )
 }

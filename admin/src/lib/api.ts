@@ -146,10 +146,12 @@ export const api = {
   getCatalog: () => request<unknown>('/admin/portfolio/catalog'),
   saveCatalog: (catalog: unknown) => request<IngestResult>('/admin/portfolio/catalog', json('PUT', catalog)),
   listMedia: () => request<MediaFile[]>('/admin/portfolio/medias'),
-  uploadMedia: (path: string, file: File) => {
+  /** `medias/{dir}/` 에 새 파일로 올린다. 같은 이름이 있으면 서버가 `-1` 을 붙인다. */
+  uploadMedia: (dir: string, file: File) => {
     const body = new FormData()
     body.append('file', file)
-    return request<MediaFile>(`/admin/portfolio/medias/${encodePath(path)}`, { method: 'PUT', body })
+    body.append('dir', dir)
+    return request<MediaFile>('/admin/portfolio/medias', { method: 'POST', body })
   },
   deleteMedia: (path: string) =>
     request<void>(`/admin/portfolio/medias/${encodePath(path)}`, { method: 'DELETE' }),

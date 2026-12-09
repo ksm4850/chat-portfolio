@@ -55,7 +55,8 @@ export type SourceFile = {
 
 export type SourceFileContent = SourceFile & { content: string }
 
-export type MediaFile = { path: string; size: number }
+/** references: 이 파일을 가리키는 md 파일명, 카탈로그면 'catalog'. 비면 아무도 안 쓴다. */
+export type MediaFile = { path: string; size: number; references: string[] }
 
 export type IngestResult = { projects: number; documents: number; sections: number; chunks: number }
 
