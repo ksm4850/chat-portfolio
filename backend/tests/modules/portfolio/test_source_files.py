@@ -88,6 +88,8 @@ async def test_source_files_list_tabs_and_notes(service: PortfolioService) -> No
         None,
         None,
     )
+    assert note.title == "대표 프로젝트인 이유"
+    assert decisions.title == "기술적 고민"
     assert not any(f.project_id == "legacy" for f in files.values())
 
 
@@ -258,7 +260,7 @@ def api(app, container, client: TestClient, service: PortfolioService) -> TestCl
 
 def test_admin_source_file_api(api: TestClient) -> None:
     listed = api.get("/api/v1/admin/portfolio/files").json()
-    assert {"file", "source", "kind", "projectId", "projectTitle", "tabId", "tabLabel"} <= set(
+    assert {"file", "source", "kind", "title", "projectId", "projectTitle", "tabId"} <= set(
         listed[0]
     )
 
