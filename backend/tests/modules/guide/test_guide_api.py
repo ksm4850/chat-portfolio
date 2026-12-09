@@ -88,10 +88,13 @@ class FakeSearch(KnowledgeService):
         self.hits: list[SearchHit] = []
         self.queries: list[list[str]] = []
 
-    async def search_any(
-        self, character_id: uuid.UUID, queries: Sequence[str], *, limit: int
-    ) -> list[SearchHit]:
+    async def embed_queries(self, queries: Sequence[str]) -> list[list[float]]:
         self.queries.append(list(queries))
+        return [[0.0] for _ in queries]
+
+    async def search_by_embeddings(
+        self, character_id: uuid.UUID, embeddings: Sequence[Sequence[float]], *, limit: int
+    ) -> list[SearchHit]:
         return self.hits[:limit]
 
 
@@ -173,8 +176,8 @@ class RecordedStep(Step):
     def first_token(self) -> None:
         self.first_token_seen = True
 
-    def end(self, *, output=None, usage=None, error=None) -> None:
-        self.ended = {"output": output, "usage": usage, "error": error}
+    def end(self, *, output=None, usage=None, metadata=None, error=None) -> None:
+        self.ended = {"output": output, "usage": usage, "metadata": metadata, "error": error}
 
 
 class RecordedTrace(Trace):
@@ -740,6 +743,7 @@ def test_run_is_traced_step_by_step(client, llm, search, logs, tracer) -> None:
     retrieval, generation = trace.steps
     assert (retrieval.name, retrieval.kind) == ("retrieval", "retriever")
     assert [hit["anchor"] for hit in retrieval.ended["output"]] == ["ecs-overview-2", None]
+    assert set(retrieval.ended["metadata"]) == {"embeddingMs", "searchMs"}
     assert (generation.kind, generation.model) == ("generation", "fake-model")
     assert generation.input[0]["role"] == "system"
     assert generation.first_token_seen
@@ -764,7 +768,7 @@ def test_llm_failure_is_traced_as_error(client, llm, search, tracer) -> None:
 
 def test_failure_before_stream_closes_trace(client, container, search, tracer) -> None:
     class BrokenSearch(FakeSearch):
-        async def search_any(self, character_id, queries, *, limit):
+        async def embed_queries(self, queries):
             raise RuntimeError("search down")
 
     container.knowledge.service.override(BrokenSearch())

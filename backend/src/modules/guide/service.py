@@ -236,11 +236,19 @@ class GuideService:
                 queries.append(f"{history[-1].question}\n{question}")
             retrieval = trace.step("retrieval", kind="retriever", input=queries)
             retrieval_started = time.perf_counter()
-            hits = await self._knowledge.search_any(
-                character.id, queries, limit=self._options.search_limit
+            embeddings = await self._knowledge.embed_queries(queries)
+            embedding_ms = _elapsed_ms(retrieval_started)
+            hits = await self._knowledge.search_by_embeddings(
+                character.id, embeddings, limit=self._options.search_limit
             )
             retrieval_ms = _elapsed_ms(retrieval_started)
-            retrieval.end(output=[_traced_hit(hit) for hit in hits])
+            retrieval.end(
+                output=[_traced_hit(hit) for hit in hits],
+                metadata={
+                    "embeddingMs": embedding_ms,
+                    "searchMs": round(retrieval_ms - embedding_ms, 1),
+                },
+            )
             relevant = relevant_hits(
                 hits,
                 min_score=self._options.source_min_score,
@@ -261,6 +269,7 @@ class GuideService:
                 "scores": [round(hit.score, 3) for hit in hits],
                 "prepare_ms": prepare_ms,
                 "retrieval_ms": retrieval_ms,
+                "embedding_ms": embedding_ms,
             },
         )
         run = _Run(

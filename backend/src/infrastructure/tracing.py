@@ -30,6 +30,7 @@ class Step(ABC):
         *,
         output: Any = None,
         usage: TokenUsage | None = None,
+        metadata: dict[str, Any] | None = None,
         error: str | None = None,
     ) -> None: ...
 
@@ -75,7 +76,7 @@ class _NoopStep(Step):
     def first_token(self) -> None:
         pass
 
-    def end(self, *, output=None, usage=None, error=None) -> None:
+    def end(self, *, output=None, usage=None, metadata=None, error=None) -> None:
         pass
 
 
@@ -114,11 +115,13 @@ class _LangfuseStep(Step):
     def first_token(self) -> None:
         _safe(lambda: self._observation.update(completion_start_time=datetime.now(UTC)), None)
 
-    def end(self, *, output=None, usage=None, error=None) -> None:
+    def end(self, *, output=None, usage=None, metadata=None, error=None) -> None:
         def run() -> None:
             fields: dict[str, Any] = {"output": output}
             if usage is not None:
                 fields["usage_details"] = _usage_details(usage)
+            if metadata:
+                fields["metadata"] = metadata
             if error:
                 fields.update(level="ERROR", status_message=error)
             self._observation.update(**fields)

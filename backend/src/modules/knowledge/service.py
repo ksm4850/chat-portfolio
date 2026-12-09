@@ -221,7 +221,16 @@ class KnowledgeService:
 
         임베딩은 한 번에 요청한다.
         """
-        embeddings = await self._embed(queries)
+        embeddings = await self.embed_queries(queries)
+        return await self.search_by_embeddings(character_id, embeddings, limit=limit)
+
+    async def embed_queries(self, queries: Sequence[str]) -> list[list[float]]:
+        """임베딩과 검색 시간을 따로 재야 할 때 search_by_embeddings 와 나눠 쓴다."""
+        return await self._embed(queries)
+
+    async def search_by_embeddings(
+        self, character_id: uuid.UUID, embeddings: Sequence[Sequence[float]], *, limit: int
+    ) -> list[SearchHit]:
         best: dict[uuid.UUID, SearchHit] = {}
         async with self._db.read() as session:
             for embedding in embeddings:

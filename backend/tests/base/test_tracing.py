@@ -103,6 +103,18 @@ def test_generation_records_model_usage_and_error() -> None:
     assert "level" not in root.updates
 
 
+def test_step_records_metadata() -> None:
+    client = FakeClient()
+    trace = _start(_tracer(client))
+
+    trace.step("retrieval", kind="retriever", input="q").end(
+        output=[], metadata={"embeddingMs": 300.0}
+    )
+
+    [child] = client.roots[0].children
+    assert child.updates["metadata"] == {"embeddingMs": 300.0}
+
+
 def test_sdk_errors_do_not_escape() -> None:
     assert _start(_tracer(FakeClient(fail=True))).trace_id is None
 
