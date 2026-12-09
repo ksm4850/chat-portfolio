@@ -34,6 +34,8 @@ systemctl restart ssh
 # swap 2GB (1GB 메모리에서 이미지 빌드·메모리 피크 대비)
 fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
 echo '/swapfile none swap sw 0 0' >> /etc/fstab
+# 기본값 60 이면 한동안 쉰 API 프로세스 메모리가 swap 으로 밀려나 오래 쉰 뒤 첫 질문이 2~3초 늦어진다.
+echo 'vm.swappiness=10' > /etc/sysctl.d/99-swappiness.conf && sysctl --system
 
 # Docker
 curl -fsSL https://get.docker.com | sh

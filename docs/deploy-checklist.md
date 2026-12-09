@@ -36,6 +36,7 @@
 - [ ] Docker·compose 플러그인
 - [ ] Vultr Firewall: 22 는 내 IP, 80·443 은 출발지 Cloudflare (Docker 가 ufw 를 우회하므로 서버 ufw 로는 안 된다)
 - [ ] DB 백업: `deploy/backup.sh` cron 등록(스크립트는 준비됨)
+- [ ] `vm.swappiness=10` (기본 60 이면 쉬는 API 메모리가 swap 으로 밀려 첫 질문이 2~3초 늦어진다)
 
 ## 5. Cloudflare
 
