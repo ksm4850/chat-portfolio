@@ -32,7 +32,7 @@ services:
       context: ../backend
       dockerfile: Dockerfile.prod
       args:
-        # 서버에서 저장소를 받은 사용자의 uid(id -u). 관리자 화면이 content/ 에 md 를 쓴다.
+        # 서버에서 저장소를 받은 사용자의 uid(id -u). 관리자 화면이 content/ 에 이미지·동영상을 쓴다.
         APP_UID: ${APP_UID:-1000}
     restart: unless-stopped
     env_file: ../backend/.env.prod
@@ -44,7 +44,7 @@ services:
       # 프록시 헤더를 믿을 주소: Traefik 이 있는 edge 네트워크와 Cloudflare 대역(traefik.yml 과 같은 목록).
       FORWARDED_ALLOW_IPS: "172.30.0.0/24,173.245.48.0/20,103.21.244.0/22,103.22.200.0/22,103.31.4.0/22,141.101.64.0/18,108.162.192.0/18,190.93.240.0/20,188.114.96.0/20,197.234.240.0/22,198.41.128.0/17,162.158.0.0/15,104.16.0.0/13,104.24.0.0/14,172.64.0.0/13,131.0.72.0/22,2400:cb00::/32,2606:4700::/32,2803:f800::/32,2405:b500::/32,2405:8100::/32,2a06:98c0::/29,2c0f:f248::/32"
     volumes:
-      # 관리자 화면이 md 를 고치면 여기에 쓴다. 서버 저장소의 content/ 를 그대로 쓴다.
+      # 포트폴리오 이미지·동영상(content/portfolio/medias, git 제외). 관리자 화면이 여기에 올린다.
       - ../content:/app/content
     depends_on:
       postgres:

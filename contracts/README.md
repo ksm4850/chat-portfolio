@@ -12,7 +12,7 @@
 
 ## 1. 콘텐츠 수집
 
-입력: `content/portfolio/projects.json` + `content/portfolio/*.md`
+입력: DB 원본. 카탈로그(`portfolio_catalogs`, 예전 `projects.json`)와 탭·노트 md(`portfolio_files`). 관리자 화면에서 고치면 저장과 함께 전체를 다시 수집한다. 처음 넣을 때는 `ingest_portfolio --dir {projects.json 과 md 가 있는 디렉터리}`. 형식 예시는 `content/sample/`.
 
 ### 문서 단위
 
@@ -85,11 +85,11 @@
 }
 ```
 
-- `body`는 markdown 원문. 이미지·동영상 경로(md의 `![](medias/...)`, 프로젝트 `media`)는 원본 디렉터리(`content/portfolio`) 기준 상대 경로 `medias/...`다.
+- `body`는 markdown 원문. 이미지·동영상 경로(md의 `![](medias/...)`, 프로젝트 `media`)는 미디어 디렉터리 기준 상대 경로 `medias/...`다.
 
 ### `GET /api/v1/portfolio/medias/{path}`
 
-- `content/portfolio/medias/{path}` 파일. 프론트·관리자는 `medias/...`를 이 주소로 바꿔 쓴다.
+- 서버의 `content/portfolio/medias/{path}` 파일(git 제외, 관리자 화면에서 올린다). 프론트·관리자는 `medias/...`를 이 주소로 바꿔 쓴다.
 - png·jpg·jpeg·gif·webp·mp4·webm만. 없는 파일, 원본 디렉터리 밖 경로는 404(`media_not_found`).
 
 ## 3. AG-UI run 엔드포인트

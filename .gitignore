@@ -24,5 +24,8 @@ backend/.deepeval/
 deploy/certs/*
 !deploy/certs/README.md
 
+# 포트폴리오 실제 원본. md·카탈로그는 DB, 이미지·동영상은 서버 디스크에 둔다. 샘플은 content/sample
+content/portfolio/
+
 # macOS
 .DS_Store

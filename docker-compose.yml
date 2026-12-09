@@ -39,7 +39,7 @@ services:
       
     volumes:
       - ./backend:/app/backend
-      # 관리자 화면에서 포트폴리오 md 를 고치면 백엔드가 원본에 쓴다.
+      # 포트폴리오 이미지·동영상(content/portfolio/medias). 관리자 화면이 여기에 올린다.
       - ./content:/app/content
     ports:
       - "8000:8000"

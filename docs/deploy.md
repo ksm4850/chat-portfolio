@@ -48,7 +48,7 @@ usermod -aG docker deploy
 git clone <저장소 주소> ~/portfolio && cd ~/portfolio   # 비공개 저장소면 deploy key 를 등록한다
 ```
 
-uid 가 1000 이 아니면 `deploy/.env` 의 `APP_UID` 를 `id -u` 값으로 바꾼다. 관리자 화면이 `content/` 에 md 를 쓰기 때문이다.
+uid 가 1000 이 아니면 `deploy/.env` 의 `APP_UID` 를 `id -u` 값으로 바꾼다. 관리자 화면이 `content/` 에 이미지·동영상을 쓰기 때문이다.
 
 ## 3. 설정 파일
 
@@ -93,17 +93,18 @@ C="docker compose -f deploy/docker-compose.yml --env-file deploy/.env"
 $C exec backend python -m src.interfaces.cli.create_superuser --email <관리자 이메일>   # 비밀번호는 프롬프트
 ```
 
-캐릭터·관리자가 넣은 기억 문서는 로컬 DB 에서 옮긴다(임베딩 모델이 같아 벡터도 그대로 쓴다).
+캐릭터·기억 문서·포트폴리오 원본은 로컬 DB 에서 옮긴다(임베딩 모델이 같아 벡터도 그대로 쓴다). 이미지·동영상은 git 에 없으므로 따로 올린다.
 
 ```bash
 # 로컬
 docker compose exec -T postgres pg_dump -U app -d app --data-only \
-  -t characters -t knowledge_documents -t knowledge_chunks > seed.sql
+  -t characters -t knowledge_documents -t knowledge_chunks \
+  -t portfolio_catalogs -t portfolio_files -t portfolio_sections > seed.sql
 scp seed.sql deploy@<서버>:~/portfolio/
+rsync -a content/portfolio/medias/ deploy@<서버>:~/portfolio/content/portfolio/medias/
 
 # 서버
 $C exec -T postgres psql -U app -d app < seed.sql && rm seed.sql
-$C exec backend python -m src.interfaces.cli.ingest_portfolio   # 포트폴리오 섹션·청크(멱등)
 ```
 
 ## 7. 백업
@@ -139,5 +140,14 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
   ```
   - `backup.sh` 는 대상 디렉터리의 14일 지난 파일을 모두 지우고 파일명이 분 단위라서, 다른 파일이 없는 전용 디렉터리를 쓰고 cron(04:00)과 같은 분에 돌리지 않는다.
   - 다운그레이드는 새 컬럼의 값을 지운다. 지울 값을 남겨야 하면 다운그레이드 전에 따로 내보낸다.
-- 서버에서 관리자 화면으로 고친 `content/` 는 `git pull` 과 충돌할 수 있다. pull 전에 `git status` 로 확인하고, 남길 변경은 커밋하거나 백업한다.
+- 포트폴리오 원본(카탈로그·md)은 DB, 이미지·동영상은 서버의 `content/portfolio/medias/`(git 제외)가 원본이다. `git pull` 과 겹치지 않는다.
+- **원본을 DB 로 옮기는 버전(마이그레이션 `6304bfd18ee0`)으로 처음 올릴 때만** 아래 순서를 따른다. 예전 버전은 `content/portfolio/` 를 git 으로 관리해서, 그냥 pull 하면 git 이 md 와 이미지·동영상을 지운다.
+  ```bash
+  cd ~/portfolio
+  cp -a content/portfolio ~/portfolio-content-before-db     # 1. pull 이 지울 원본을 남긴다
+  git checkout -- content/ && git pull                       # 2. 관리자 화면으로 고친 md 때문에 pull 이 막히지 않게
+  mkdir -p content/portfolio && cp -a ~/portfolio-content-before-db/medias content/portfolio/   # 3. 이미지·동영상 되살리기
+  $C up -d --build                                           # 4. 시작 명령의 alembic 이 마지막으로 수집한 md 를 DB 로 옮긴다
+  ```
+  관리자 화면의 포트폴리오 원본에서 md 가 모두 보이면 끝이다. 수집하지 않은 md 가 있었다면 백업을 `content/portfolio-import/` 로 복사해 `$C exec backend python -m src.interfaces.cli.ingest_portfolio --dir ../content/portfolio-import` 로 넣고 지운다.
 - Cloudflare IP 대역이 바뀌면 `deploy/traefik/traefik.yml` 과 compose 의 `FORWARDED_ALLOW_IPS` 를 같이 고친다(https://www.cloudflare.com/ips/).

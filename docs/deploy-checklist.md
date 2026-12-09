@@ -28,7 +28,7 @@
 - [x] 프론트·admin 정적 빌드(`pnpm build`), 운영 빌드 시 `VITE_GA_ID`(`frontend/.env.production`)
 - [x] 리버스 프록시(Traefik): `도메인` 프론트, `admin.도메인` 관리자, `/api` 백엔드. Cloudflare IP 대역에서 온 요청의 전달 헤더만 신뢰. 방문자 도메인에는 방문자 API 만
 - [x] local 이 아닐 때 API 문서(`/docs`, `/openapi.json`) 끄기
-- [x] `content/` 볼륨 유지(관리자 화면이 md 를 서버에 쓴다. git 과 어긋나므로 백업 대상)
+- [x] `content/` 볼륨 유지(포트폴리오 이미지·동영상. git 에 없으므로 백업 대상. md·카탈로그는 DB)
 
 ## 4. 서버(Vultr)
 
@@ -50,7 +50,7 @@
 - [ ] `alembic upgrade head`
 - [ ] 관리자 계정 생성(`create_superuser`)
 - [ ] 캐릭터 설정 옮기기(로컬 DB `pg_dump` 또는 admin 에서 다시 입력)
-- [ ] 포트폴리오 수집(`ingest_portfolio`, OpenAI 임베딩)
+- [ ] 포트폴리오 원본 옮기기(로컬 DB `pg_dump` + `content/portfolio/medias` rsync, `docs/deploy.md` 6장)
 
 ## 7. 공개 전 품질·비용
 
