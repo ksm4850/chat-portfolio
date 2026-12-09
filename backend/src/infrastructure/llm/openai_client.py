@@ -2,6 +2,7 @@
 
 from collections.abc import AsyncIterator, Sequence
 
+import httpx2
 from openai import AsyncOpenAI, OpenAIError, omit
 
 from src.infrastructure.llm.base import ChatMessage, LLMClient, LLMError, TokenUsage
@@ -9,9 +10,15 @@ from src.infrastructure.llm.base import ChatMessage, LLMClient, LLMError, TokenU
 
 class OpenAIChatClient(LLMClient):
     def __init__(
-        self, api_key: str, model: str, max_output_tokens: int, timeout_seconds: float
+        self,
+        api_key: str,
+        model: str,
+        max_output_tokens: int,
+        timeout_seconds: float,
+        http_client: httpx2.AsyncClient | None = None,
     ) -> None:
         self._api_key = api_key
+        self._http_client = http_client
         self._model = model
         self.model = model
         self._max_output_tokens = max_output_tokens
@@ -52,7 +59,11 @@ class OpenAIChatClient(LLMClient):
 
     def _get_client(self) -> AsyncOpenAI:
         if self._client is None:
-            self._client = AsyncOpenAI(api_key=self._api_key, timeout=self._timeout_seconds)
+            self._client = AsyncOpenAI(
+                api_key=self._api_key,
+                timeout=self._timeout_seconds,
+                http_client=self._http_client,
+            )
         return self._client
 
 

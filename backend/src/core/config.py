@@ -68,6 +68,8 @@ class Settings(BaseSettings):
     openai_api_key: SecretStr = SecretStr("")
     openai_chat_model: str = "gpt-6.1-terra"
     openai_embedding_model: str = "text-embedding-3-small"
+    # 연결·코드를 데워 두는 1토큰 임베딩 간격. 0 이면 끈다. 120초(풀 유휴 유지 시간)보다 짧게.
+    openai_keep_warm_seconds: float = 45.0
 
     embedding_timeout_seconds: float = 30.0
     knowledge_chunk_size: int = 500

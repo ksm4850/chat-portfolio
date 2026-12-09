@@ -1,6 +1,7 @@
 import math
 from collections.abc import Sequence
 
+import httpx2
 from openai import AsyncOpenAI, OpenAIError
 
 from src.infrastructure.embedding.base import Embedder, EmbeddingError
@@ -9,8 +10,16 @@ from src.infrastructure.embedding.base import Embedder, EmbeddingError
 class OpenAIEmbedder(Embedder):
     """text-embedding-3 계열. `dimensions` 로 DB 컬럼 차원(1024)에 맞춰 받는다."""
 
-    def __init__(self, api_key: str, model: str, dimensions: int, timeout_seconds: float) -> None:
+    def __init__(
+        self,
+        api_key: str,
+        model: str,
+        dimensions: int,
+        timeout_seconds: float,
+        http_client: httpx2.AsyncClient | None = None,
+    ) -> None:
         self._api_key = api_key
+        self._http_client = http_client
         self._model = model
         self._dimensions = dimensions
         self._timeout_seconds = timeout_seconds
@@ -32,7 +41,11 @@ class OpenAIEmbedder(Embedder):
 
     def _get_client(self) -> AsyncOpenAI:
         if self._client is None:
-            self._client = AsyncOpenAI(api_key=self._api_key, timeout=self._timeout_seconds)
+            self._client = AsyncOpenAI(
+                api_key=self._api_key,
+                timeout=self._timeout_seconds,
+                http_client=self._http_client,
+            )
         return self._client
 
 

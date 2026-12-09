@@ -99,6 +99,13 @@ def test_sql_logger_is_quiet_unless_echo_enabled(capsys) -> None:
     assert capsys.readouterr().out == ""
 
 
+def test_openai_request_logs_are_quiet(capsys) -> None:
+    _configure(capsys, environment="prod")
+    logging.getLogger("httpx2").info("HTTP Request: POST https://api.openai.com/v1/embeddings")
+
+    assert capsys.readouterr().out == ""
+
+
 def test_request_id_is_attached_to_logs(capsys) -> None:
     logger = _configure(capsys, environment="prod")
     token = request_id_var.set("req-123")

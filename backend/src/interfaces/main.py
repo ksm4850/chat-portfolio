@@ -27,7 +27,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        keep_warm = container.infrastructure().openai_keep_warm()
+        keep_warm.start()
         yield
+        await keep_warm.stop()
+        await container.infrastructure().openai_http_client().aclose()
         await container.infrastructure().database().dispose()
         await container.infrastructure().redis().aclose()
         container.infrastructure().tracer().shutdown()

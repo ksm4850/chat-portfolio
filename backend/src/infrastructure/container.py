@@ -4,6 +4,7 @@ from src.core.config import Settings
 from src.infrastructure.database import Database
 from src.infrastructure.embedding import EMBEDDING_DIMENSIONS, OpenAIEmbedder
 from src.infrastructure.llm import ClaudeCliClient, OpenAIChatClient
+from src.infrastructure.openai_pool import OpenAIKeepWarm, create_openai_http_client
 from src.infrastructure.rate_limit import RedisRateLimiter
 from src.infrastructure.redis import create_redis
 from src.infrastructure.security import PasswordHasher, TokenService
@@ -43,6 +44,9 @@ class InfrastructureContainer(containers.DeclarativeContainer):
         visitor_token_expire_days=settings.provided.visitor_token_expire_days,
     )
 
+    # 임베딩과 LLM 이 같은 연결 풀을 쓴다.
+    openai_http_client = providers.Singleton(create_openai_http_client)
+
     llm = providers.Selector(
         settings.provided.llm_provider,
         claude_cli=providers.Singleton(
@@ -57,6 +61,7 @@ class InfrastructureContainer(containers.DeclarativeContainer):
             model=settings.provided.openai_chat_model,
             max_output_tokens=settings.provided.llm_max_output_tokens,
             timeout_seconds=settings.provided.llm_timeout_seconds,
+            http_client=openai_http_client,
         ),
     )
 
@@ -66,6 +71,14 @@ class InfrastructureContainer(containers.DeclarativeContainer):
         model=settings.provided.openai_embedding_model,
         dimensions=EMBEDDING_DIMENSIONS,
         timeout_seconds=settings.provided.embedding_timeout_seconds,
+        http_client=openai_http_client,
+    )
+
+    openai_keep_warm = providers.Singleton(
+        OpenAIKeepWarm,
+        embedder=embedder,
+        enabled=providers.Callable(bool, settings.provided.openai_api_key.get_secret_value.call()),
+        interval_seconds=settings.provided.openai_keep_warm_seconds,
     )
 
     stt = providers.Singleton(

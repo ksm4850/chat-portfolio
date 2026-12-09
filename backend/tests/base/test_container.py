@@ -64,6 +64,12 @@ def test_providers_follow_settings() -> None:
     assert deployed.guide().service()._llm is deployed.infrastructure().llm()
     assert deployed.chat().service()._llm is deployed.infrastructure().llm()
     assert deployed.knowledge().service()._embedder is deployed.infrastructure().embedder()
+    pool = deployed.infrastructure().openai_http_client()
+    assert deployed.infrastructure().embedder()._http_client is pool
+    assert deployed.infrastructure().llm()._http_client is pool
+    keep_warm = deployed.infrastructure().openai_keep_warm()
+    assert keep_warm._embedder is deployed.infrastructure().embedder()
+    assert keep_warm._enabled and not local.infrastructure().openai_keep_warm()._enabled
 
 
 def test_module_providers_resolve() -> None:

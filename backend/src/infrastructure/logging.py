@@ -140,6 +140,8 @@ def configure_logging(settings: Settings) -> None:
                     "propagate": True,
                     "level": "INFO" if settings.database_echo else "WARNING",
                 },
+                # OpenAI SDK 의 요청마다 남는 INFO 로그. keep-warm 이 45초마다 호출해 로그를 덮는다.
+                "httpx2": {"handlers": [], "propagate": True, "level": "WARNING"},
             },
         }
     )
