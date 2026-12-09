@@ -6,7 +6,7 @@ FastAPI 계층형 보일러플레이트 위에서 도메인 모듈을 추가해 
 
 - 목적: 나를 모방한 캐릭터챗. 포트폴리오(ksm4850.github.io, Hugo 정적 사이트)의 "문의하기" 위젯으로 RAG 챗봇을 먼저 공개하고, 이후 STT·TTS(내 목소리 클론)로 음성 대화.
 - 주요 사용자: 로그인하지 않은 불특정 방문자(대화만), 관리자(본인, 캐릭터·기억 관리). 캐릭터는 여러 개 만들 수 있고 지금은 "나" 하나만 공개한다.
-- 핵심 도메인·모듈: character(캐릭터 설정·시스템 프롬프트, RDB), knowledge(캐릭터별 기억 문서·청크·벡터 검색, 청크 `meta` 에 화면 위치), chat(세션·응답 스트리밍·사용량 제한), visitor(익명 방문자 토큰), voice(WebSocket STT), portfolio(../content/portfolio 수집·콘텐츠 API), guide(AG-UI run, 답변 중 화면 제어). users·auth 는 관리자 로그인에 쓴다.
+- 핵심 도메인·모듈: character(캐릭터 설정·시스템 프롬프트, RDB), knowledge(캐릭터별 기억 문서·청크·벡터 검색, 청크 `meta` 에 화면 위치), chat(세션·응답 스트리밍·사용량 제한), visitor(익명 방문자 토큰), voice(WebSocket STT), portfolio(DB 의 카탈로그·md 원본 수집, 관리자 편집, 미디어, 콘텐츠 API), guide(AG-UI run, 답변 중 화면 제어). users·auth 는 관리자 로그인에 쓴다.
 - 프론트·계약: `../frontend/`(포트폴리오 안내 화면)와 `../contracts/`(API·이벤트·툴 계약)는 다른 세션이 관리한다. 백엔드는 계약을 따르고, 바꿀 일이 있으면 계약 담당에게 알린다.
 - 인증: 관리자 API(`/api/v1/admin/...`)는 superuser JWT. 방문자는 서명된 익명 토큰을 localStorage 에 두고 `X-Visitor-Token` 헤더로 보낸다(포트폴리오와 API 도메인이 달라 쿠키를 쓰지 않는다). IP 는 방문자 구분이 아니라 남용 상한에만 쓴다.
 - 저장소: Redis(세션별 최근 대화·사용량 카운터, TTL), PostgreSQL(캐릭터·관리자·기억 원문·안내 대화 기록), pgvector(기억 임베딩, 같은 PostgreSQL).
@@ -58,14 +58,16 @@ tests/             conftest.py(공용 fixture), base/(core·infrastructure·inte
 
 ## 계층 규칙
 
-| 계층 | 하는 일 | 하면 안 되는 일 |
-|---|---|---|
-| interfaces | 앱 생성, 라우터 조립, 인증, 예외 변환, CLI | 업무 분기, 개별 업무 endpoint 선언 |
-| router | HTTP 입출력, 서비스 호출 | SQL, 업무 분기, repository·ORM 직접 사용 |
-| service | 업무 규칙, 도메인 예외 발생, 트랜잭션 경계 | SQL 작성, HTTP 타입 사용 |
-| repository | 쿼리 실행, ORM 매핑 | 업무 판단, HTTP 예외, commit·rollback |
-| models | 테이블 정의 | 업무 로직 |
-| infrastructure | 기술 어댑터 | 도메인 모듈 import |
+
+| 계층             | 하는 일                         | 하면 안 되는 일                        |
+| -------------- | ---------------------------- | -------------------------------- |
+| interfaces     | 앱 생성, 라우터 조립, 인증, 예외 변환, CLI | 업무 분기, 개별 업무 endpoint 선언         |
+| router         | HTTP 입출력, 서비스 호출             | SQL, 업무 분기, repository·ORM 직접 사용 |
+| service        | 업무 규칙, 도메인 예외 발생, 트랜잭션 경계    | SQL 작성, HTTP 타입 사용               |
+| repository     | 쿼리 실행, ORM 매핑                | 업무 판단, HTTP 예외, commit·rollback  |
+| models         | 테이블 정의                       | 업무 로직                            |
+| infrastructure | 기술 어댑터                       | 도메인 모듈 import                    |
+
 
 - `fastapi`·`starlette` import는 `src/interfaces/`와 모듈 `router.py`에서만 한다. AG-UI SDK(`ag_ui`)는 `router.py`에서만 쓰고, 서비스는 SDK와 무관한 결과를 돌려준다.
 - 의존 방향은 `router → service → repository`. `router.py` 외 모듈 파일은 `src.interfaces`를 import하지 않는다.
@@ -76,10 +78,12 @@ tests/             conftest.py(공용 fixture), base/(core·infrastructure·inte
 
 ## DI
 
-| 대상 | 도구 |
-|---|---|
+
+| 대상                                                   | 도구                  |
+| ---------------------------------------------------- | ------------------- |
 | 앱 수명 객체(Database, 설정, service, repository, 외부 클라이언트) | dependency-injector |
-| 요청 스코프 값(토큰, 현재 사용자, 헤더, 쿼리) | FastAPI `Depends` |
+| 요청 스코프 값(토큰, 현재 사용자, 헤더, 쿼리)                         | FastAPI `Depends`   |
+
 
 - 모듈마다 `container.py`에 `DeclarativeContainer`를 두고, `core/container.py`의 `AppContainer`에 `providers.Container`로 등록한다.
 - 외부에서 받는 값은 `providers.Dependency`로 선언한다.
@@ -116,11 +120,13 @@ tests/             conftest.py(공용 fixture), base/(core·infrastructure·inte
 
 ## 예외 처리
 
-| 역할 | 위치 |
-|---|---|
-| 도메인 예외 정의(status_code, code, message) | 모듈 `exceptions.py`, `AppError` 상속 |
-| 도메인 예외 발생, 기술 예외 → 도메인 예외 번역 | 모듈 `service.py` |
-| 모든 예외 → HTTP 응답 변환 | `interfaces/error_handlers.py` |
+
+| 역할                                     | 위치                                |
+| -------------------------------------- | --------------------------------- |
+| 도메인 예외 정의(status\_code, code, message) | 모듈 `exceptions.py`, `AppError` 상속 |
+| 도메인 예외 발생, 기술 예외 → 도메인 예외 번역           | 모듈 `service.py`                   |
+| 모든 예외 → HTTP 응답 변환                     | `interfaces/error_handlers.py`    |
+
 
 - 서비스는 의미를 아는 예외만 잡는다. `except Exception`으로 삼켜 다른 예외로 바꾸지 않는다.
 - 서비스는 SQLAlchemy·JWT 예외를 직접 다루지 않는다. infrastructure가 기술 중립 예외(`UniqueViolationError`, `InvalidTokenError`)로 바꿔 주면 서비스가 도메인 예외로 번역한다.
@@ -161,22 +167,6 @@ tests/             conftest.py(공용 fixture), base/(core·infrastructure·inte
 - CORS는 `CORS_ORIGINS`가 비어 있으면 꺼져 있다.
 - 로그인은 `limit_login_attempts`가 IP+이메일, IP 단위로 제한한다(429 + `Retry-After`). 제한 카운터는 `RedisRateLimiter`(fixed window)가 Redis에 둔다. 클라이언트 IP는 `ClientIP`로만 읽고 X-Forwarded-For를 직접 믿지 않는다. 프록시 뒤에서는 uvicorn `--proxy-headers --forwarded-allow-ips`를 켠다.
 - 관리 작업은 `src/interfaces/cli/`의 명령으로 하고 서비스를 거친다. DB를 직접 고치지 않는다.
-
-## 명령
-
-```bash
-uv sync && docker compose up -d && uv run alembic upgrade head
-uv run alembic revision --autogenerate -m "설명"   # 생성된 SQL을 직접 확인한다
-make run   # = docker compose up + alembic upgrade + uvicorn --reload
-uv run python -m src.interfaces.cli.create_superuser --email admin@example.com
-uv run python -m src.interfaces.cli.purge_expired_tokens   # 주기 실행 대상
-uv run python -m src.interfaces.cli.reembed_knowledge      # 임베딩 모델을 바꾼 뒤
-make ingest-portfolio   # ../content/portfolio → 섹션·기억 청크 (멱등). 관리자 화면의 md 편집·재수집과 같다
-make eval [ARGS="-k cq"]   # 안내 답변 eval(DeepEval, tests/eval/cases.yaml). 요금이 나가므로 사용자 요청 시에만. EVAL_JUDGE=0 이면 규칙 지표만
-uv run pytest                     # 전체 (DB 없으면 integration은 skip, eval 은 제외)
-uv run pytest -m "not integration"
-uv run ruff check . --fix && uv run ruff format .
-```
 
 ## 새 모듈 추가 절차
 
