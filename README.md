@@ -2,8 +2,7 @@
 
 채팅으로 질문하면 AI가 포트폴리오 자료로 답하면서, 답변이 흘러나오는 동시에 화면(프로젝트 탭 이동, 섹션 형광펜)을 함께 움직이는 포트폴리오 안내 서비스.
 
-- 방문자: https://portfolio.sangmyeong.dev
-- 관리자: https://admin.sangmyeong.dev (Cloudflare Access + superuser 로그인)
+- 배포주소: https://portfolio.sangmyeong.dev
 
 ```
 방문자 질문 → 사용량 확인(Redis) → 기억 검색(OpenAI 임베딩 + pgvector) → LLM 스트리밍(AG-UI)
@@ -42,18 +41,12 @@ cp backend/.env.example backend/.env.local   # OPENAI_API_KEY 등 채우기
 docker compose up --build
 ```
 
-처음 한 번 포트폴리오 원본을 DB 에 넣는다. 운영 DB 를 받아 쓰거나(`docs/deploy.md` 6장), `projects.json`·md 가 있는 디렉터리에서 넣는다.
-
-```bash
-docker compose exec backend python -m src.interfaces.cli.ingest_portfolio --dir ../content/sample   # 예: 빈 DB 에 샘플 넣기 (카탈로그를 통째로 바꾼다)
-```
-
-| 주소 | 내용 |
-|---|---|
-| http://localhost:5173 | 방문자 화면 (`?debug` 로 이벤트 로그) |
-| http://localhost:5175 | 관리자 화면 (계정은 `create_superuser` 로 만든다) |
-| http://localhost:8000/docs | API 문서 (local 에서만) |
-| 5433 / 6380 | PostgreSQL / Redis |
+| 주소                                                       | 내용                                    |
+| -------------------------------------------------------- | ------------------------------------- |
+| [http://localhost:5173](http://localhost:5173)           | 방문자 화면 (`?debug` 로 이벤트 로그)            |
+| [http://localhost:5175](http://localhost:5175)           | 관리자 화면 (계정은 `create_superuser` 로 만든다) |
+| [http://localhost:8000/docs](http://localhost:8000/docs) | API 문서 (local 에서만)                    |
+| 5433 / 6380                                              | PostgreSQL / Redis                    |
 
 개별 실행은 각 폴더 README 를 따른다.
 
