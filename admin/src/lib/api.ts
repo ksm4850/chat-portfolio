@@ -1,5 +1,6 @@
 import { useAuth } from '@/store/auth'
 import type {
+  Catalog,
   Character,
   CharacterInput,
   DocumentDetail,
@@ -143,7 +144,7 @@ export const api = {
   saveSourceFile: (file: string, content: string) =>
     request<IngestResult>(`/admin/portfolio/files/${encodeURIComponent(file)}`, json('PUT', { content })),
   reingest: () => request<IngestResult>('/admin/portfolio/ingest', { method: 'POST' }),
-  getCatalog: () => request<unknown>('/admin/portfolio/catalog'),
+  getCatalog: () => request<Catalog>('/admin/portfolio/catalog'),
   saveCatalog: (catalog: unknown) => request<IngestResult>('/admin/portfolio/catalog', json('PUT', catalog)),
   listMedia: () => request<MediaFile[]>('/admin/portfolio/medias'),
   /** `medias/{dir}/` 에 새 파일로 올린다. 같은 이름이 있으면 서버가 `-1` 을 붙인다. */

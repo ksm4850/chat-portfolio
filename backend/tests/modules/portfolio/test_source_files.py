@@ -88,6 +88,8 @@ async def test_source_files_list_tabs_and_notes(service: PortfolioService) -> No
         None,
         None,
     )
+    assert note.title == "대표 프로젝트인 이유"
+    assert decisions.title == "기술적 고민"
     assert not any(f.project_id == "legacy" for f in files.values())
 
 
@@ -164,6 +166,24 @@ async def test_invalid_catalog_is_not_saved(service: PortfolioService) -> None:
     with pytest.raises(InvalidPortfolioSourceError):
         await service.update_catalog(catalog)
 
+    assert (await service.read_catalog()) == content_source().catalog
+
+
+async def test_overlapping_anchor_is_rejected_before_memory_changes(
+    service: PortfolioService, knowledge: FakeKnowledge
+) -> None:
+    catalog = await service.read_catalog()
+    relay = next(p for p in catalog.projects if p.id == "relay")
+    # 프로젝트 relay 의 탭 "x-overview" 와 프로젝트 "relay-x" 의 탭 "overview" 는 anchor 가 같다.
+    relay.tabs.append(relay.tabs[0].model_copy(update={"id": "x-overview", "file": FILE}))
+    catalog.projects.append(
+        relay.model_copy(update={"id": "relay-x", "tabs": [relay.tabs[0]], "notes": []})
+    )
+
+    with pytest.raises(InvalidPortfolioSourceError, match="relay-x-overview-1"):
+        await service.update_catalog(catalog)
+
+    assert knowledge.replaced == []
     assert (await service.read_catalog()) == content_source().catalog
 
 
@@ -258,7 +278,7 @@ def api(app, container, client: TestClient, service: PortfolioService) -> TestCl
 
 def test_admin_source_file_api(api: TestClient) -> None:
     listed = api.get("/api/v1/admin/portfolio/files").json()
-    assert {"file", "source", "kind", "projectId", "projectTitle", "tabId", "tabLabel"} <= set(
+    assert {"file", "source", "kind", "title", "projectId", "projectTitle", "tabId"} <= set(
         listed[0]
     )
 

@@ -3,6 +3,7 @@ import hashlib
 import re
 import unicodedata
 from collections import defaultdict
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -131,6 +132,16 @@ class PortfolioService:
                     raise InvalidPortfolioSourceError(f"노트가 빌릴 섹션이 없다: {note}")
                 drafts.append(self._note(project, tab, anchor, note, _markdown(source, note)))
 
+        # anchor 는 `{projectId}-{tabId}-{n}` 이라 다른 프로젝트·탭에서 겹칠 수 있다.
+        # 기억 청크를 바꾸기 전에 막아야 화면 섹션과 기억이 어긋나지 않는다.
+        seen: set[str] = set()
+        for row in rows:
+            if row.anchor in seen:
+                raise InvalidPortfolioSourceError(
+                    f"섹션 위치(anchor)가 겹친다: {row.anchor}. 프로젝트·탭 id 를 바꾼다."
+                )
+            seen.add(row.anchor)
+
         chunks = await self._knowledge.replace_documents(character.id, SOURCE_PREFIX, drafts)
         async with self._db.transaction() as session:
             data = source.catalog.model_dump(by_alias=True, mode="json")
@@ -165,11 +176,12 @@ class PortfolioService:
             return await self.ingest(await self.load_source())
 
     async def list_source_files(self) -> list[SourceFileRead]:
-        return _source_files((await self.load_source()).catalog)
+        source = await self.load_source()
+        return _source_files(source.catalog, source.files)
 
     async def read_source_file(self, file: str) -> SourceFileContent:
         source = await self.load_source()
-        listed = _find_file(source.catalog, file)
+        listed = _find_file(source.catalog, file, source.files)
         # 카탈로그에 막 추가해 아직 내용이 없는 파일은 빈 문서로 연다.
         return SourceFileContent(**listed.model_dump(), content=source.files.get(file, ""))
 
@@ -373,7 +385,10 @@ class PortfolioService:
         )
 
 
-def _source_files(catalog: SourceCatalog) -> list[SourceFileRead]:
+def _source_files(
+    catalog: SourceCatalog, contents: Mapping[str, str] | None = None
+) -> list[SourceFileRead]:
+    contents = contents or {}
     files: list[SourceFileRead] = []
     for project in catalog.projects:
         base = {"project_id": project.id, "project_title": project.title}
@@ -382,6 +397,7 @@ def _source_files(catalog: SourceCatalog) -> list[SourceFileRead]:
                 file=tab.file,
                 source=f"{SOURCE_PREFIX}{tab.file}",
                 kind="tab",
+                title=_title(contents.get(tab.file, "")),
                 tab_id=tab.id,
                 tab_label=tab.label,
                 **base,
@@ -393,6 +409,7 @@ def _source_files(catalog: SourceCatalog) -> list[SourceFileRead]:
                 file=note,
                 source=f"{SOURCE_PREFIX}{note}",
                 kind="note",
+                title=_title(contents.get(note, "")),
                 tab_id=None,
                 tab_label=None,
                 **base,
@@ -402,11 +419,19 @@ def _source_files(catalog: SourceCatalog) -> list[SourceFileRead]:
     return files
 
 
-def _find_file(catalog: SourceCatalog, file: str) -> SourceFileRead:
-    found = next((f for f in _source_files(catalog) if f.file == file), None)
+def _find_file(
+    catalog: SourceCatalog, file: str, contents: Mapping[str, str] | None = None
+) -> SourceFileRead:
+    found = next((f for f in _source_files(catalog, contents) if f.file == file), None)
     if found is None:
         raise SourceFileNotFoundError()
     return found
+
+
+def _title(markdown: str) -> str | None:
+    """첫 줄의 `# 제목`. 없으면 None."""
+    first = markdown.lstrip().split("\n", 1)[0]
+    return first[2:].strip() or None if first.startswith("# ") else None
 
 
 def _nfc(text: str) -> str:

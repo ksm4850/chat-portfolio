@@ -17,7 +17,7 @@
 | 캐릭터 › 지식 | 관리자 문서 추가(붙여넣기·.md/.txt)·수정·삭제, 청크 미리보기. 포트폴리오 문서(`portfolio:`)는 읽기 전용 | `/admin/characters/{id}/documents` |
 | 캐릭터 › 검색 테스트 | 질문 → 청크·점수·위치 | `/admin/characters/{id}/search` |
 | 캐릭터 › 채팅 테스트 | 저장된 설정으로 답변 스트림, 답마다 검색된 기억·시스템 프롬프트 | `/admin/chat/sessions` |
-| 포트폴리오 원본 | DB 에 둔 원본 편집. 카탈로그(JSON), 탭·노트 md(CodeMirror + 실시간 미리보기, 붙여넣기·끌어 놓기로 이미지·동영상 업로드), 미디어 목록·쓰는 곳·삭제. md·카탈로그는 저장(`Cmd/Ctrl+S`)하면 전체 재수집 | `/admin/portfolio/catalog`, `/admin/portfolio/files`, `/admin/portfolio/medias`, `/admin/portfolio/ingest` |
+| 포트폴리오 원본 | DB 에 둔 원본 편집. 프로젝트별 문서 목록(👁 화면 탭 / 🔍 검색만)에서 전환·탭 이름·순서·추가·빼기, 카탈로그(JSON, 고급), 탭·노트 md(CodeMirror + 실시간 미리보기, 붙여넣기·끌어 놓기로 이미지·동영상 업로드), 미디어 목록·쓰는 곳·삭제. md·카탈로그는 저장(`Cmd/Ctrl+S`)하면 전체 재수집 | `/admin/portfolio/catalog`, `/admin/portfolio/files`, `/admin/portfolio/medias`, `/admin/portfolio/ingest` |
 | 대화 로그 | 안내 질문·답변·모드·응답 시간. 질문 검색, 방문자·GA client_id·대화 ID 필터 | `/admin/guide/logs` |
 
 토큰은 localStorage 에 두고, access 가 만료되면 refresh(RTR)로 한 번 갱신한다. 갱신도 실패하면 로그인 화면으로 간다.

@@ -102,6 +102,8 @@ class SourceFileRead(CamelModel):
     file: str
     source: str
     kind: Literal["tab", "note"]
+    # md 첫 줄의 `# 제목`. 노트를 목록에 보일 때 쓴다.
+    title: str | None = None
     project_id: str
     project_title: str
     # 노트는 탭이 아니라 비어 있다.
