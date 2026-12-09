@@ -539,6 +539,7 @@ class _Run:
         self.anchors: list[str] = []
         self.usage = TokenUsage()
         self._shown: tuple[str, str] | None = None
+        self._highlighted: set[tuple[str, str | None]] = set()
 
     def view(self, view: str) -> list[GuideEvent]:
         if view not in VIEWS:
@@ -561,6 +562,13 @@ class _Run:
             return []
         self.markers += 1
         self.anchors.append(anchor)
+        if quote and not contains_quote(section.plain, quote):
+            logger.info("섹션에 없는 quote 를 버림", extra={"anchor": anchor})
+            quote = None
+        # 같은 강조를 또 보내면 프론트에 같은 곳을 가리키는 밑줄이 하나 더 생긴다.
+        if (anchor, quote) in self._highlighted:
+            return []
+        self._highlighted.add((anchor, quote))
         events: list[GuideEvent] = []
         place = (section.project_id, section.tab)
         if place != self._shown:
@@ -574,10 +582,8 @@ class _Run:
                 )
         if "highlight" in self.tools:
             args: dict[str, str] = {"anchor": anchor}
-            if quote and contains_quote(section.plain, quote):
+            if quote:
                 args["quote"] = quote
-            elif quote:
-                logger.info("섹션에 없는 quote 를 버림", extra={"anchor": anchor})
             events.append(ToolCalled("highlight", args))
         return events
 

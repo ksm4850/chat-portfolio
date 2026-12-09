@@ -213,6 +213,7 @@ type Source = {
 - 유효한 표시 → 그 자리에서 아래 순서로 이벤트를 보낸다. 텍스트 메시지는 끝내지 않는다.
   - 직전에 보낸 navigate와 projectId·tab이 다르면 `navigate`
   - `highlight { anchor, quote? }`
+  - 섹션에 없는 `quote`는 빼고 보낸다. 같은 run에서 이미 보낸 것과 `anchor`·`quote`가 같은 표시는 아무 이벤트도 보내지 않는다(같은 곳을 가리키는 링크가 둘 생기지 않게).
 - 유효한 화면 전환 → 직전에 보낸 화면과 다르면 `navigate { "view": ... }`. 프론트가 `navigate`를 지원하지 않으면(capabilities) 보내지 않는다.
 - 무효한 표시(없는 anchor, 없는 view, 형식 오류) → 버리고 로그만 남긴다. 텍스트에는 표시 문자열을 남기지 않는다.
 - `CUSTOM mode`는 `"llm"`. `CUSTOM sources`는 검색 직후 보낸다(3장과 동일 형식).

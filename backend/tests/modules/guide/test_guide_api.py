@@ -488,6 +488,30 @@ def test_view_markers_switch_screens(client, search, llm: ScriptedLLM, logs) -> 
     ]
 
 
+def test_repeated_highlight_is_dropped(client, search, llm: ScriptedLLM, logs) -> None:
+    search.hits = [portfolio_hit("ecs-overview-2", 0.66)]
+    llm.deltas = [
+        "혼자 맡았습니다.[[show:ecs-overview-2|노트에만 있는 문장]]",
+        " 운영했습니다.[[show:ecs-overview-2]]",
+        " 경력[[view:career]] 다시[[show:ecs-overview-2]]",
+        " Nginx 를 없앴습니다.[[show:ecs-overview-2|서버마다 각자 운영하던 Nginx를 없애고]] 끝.",
+    ]
+
+    events = _run(client)
+
+    assert _tools(events) == [
+        ("navigate", {"view": "project", "projectId": "ecs", "tab": "overview"}),
+        ("highlight", {"anchor": "ecs-overview-2"}),
+        ("navigate", {"view": "career"}),
+        ("navigate", {"view": "project", "projectId": "ecs", "tab": "overview"}),
+        (
+            "highlight",
+            {"anchor": "ecs-overview-2", "quote": "서버마다 각자 운영하던 Nginx를 없애고"},
+        ),
+    ]
+    assert logs.entries[0].anchors.count("ecs-overview-2") == 4
+
+
 def test_view_marker_needs_navigate_capability(client, search, llm: ScriptedLLM) -> None:
     llm.deltas = ["기술 스택입니다.[[view:skills]]"]
     body = _body(forwardedProps={"capabilities": ["highlight@1"]})
