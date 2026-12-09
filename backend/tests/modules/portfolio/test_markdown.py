@@ -4,7 +4,7 @@ from src.modules.portfolio.markdown import (
     plain_text,
     split_sections,
 )
-from tests.modules.portfolio.support import CONTENT
+from tests.modules.portfolio.support import SAMPLE
 
 DOC = """# 개요
 
@@ -70,16 +70,19 @@ def test_best_quote_picks_line_with_most_overlap() -> None:
     assert best_quote("질문", "짧음") is None
 
 
-def test_contract_example_quotes_exist_in_real_content() -> None:
-    """프론트 시연 답변에 쓴 quote 가 실제 수집 결과에서도 검증을 통과한다."""
-    files = {"ecs-migration.md": ("ecs", "overview"), "cq-decisions.md": ("cq", "decisions")}
+def test_mock_quotes_exist_in_sample_content() -> None:
+    """프론트 목업 답변에 쓴 quote 가 샘플 수집 결과에서도 검증을 통과한다."""
+    files = {
+        "infra-overview.md": ("infra", "overview"),
+        "relay-decisions.md": ("relay", "decisions"),
+    }
     sections = {
         s.anchor: plain_text(s.body)
         for name, (project, tab) in files.items()
-        for s in split_sections((CONTENT / name).read_text(encoding="utf-8"), project, tab)
+        for s in split_sections((SAMPLE / name).read_text(encoding="utf-8"), project, tab)
     }
 
-    assert contains_quote(sections["ecs-overview-2"], "서버마다 각자 운영하던 Nginx를 없애고")
+    assert contains_quote(sections["infra-overview-2"], "서버마다 각자 운영하던 Nginx를 없애고")
     assert contains_quote(
-        sections["cq-decisions-2"], "방향을 뒤집어 런타임 통신을 전부 NATS 위에서 처리"
+        sections["relay-decisions-2"], "방향을 뒤집어 런타임 통신을 전부 NATS 위에서 처리"
     )

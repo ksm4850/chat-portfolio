@@ -1,26 +1,30 @@
-"""DB 없이 PortfolioService 를 실제 content/portfolio 원본으로 돌리기 위한 가짜 구현.
+"""DB 없이 PortfolioService 를 샘플 원본(content/sample)으로 돌리기 위한 가짜 구현.
 
 portfolio 테이블은 캐릭터별이 아니라 전역이라, 실제 DB 로 수집 테스트를 하면 개발 데이터를 지운다.
 """
 
 import uuid
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator, Mapping, Sequence
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
-from src.infrastructure.files import MediaDirectory, TextFileDirectory
+from src.infrastructure.files import MediaDirectory
 from src.interfaces.cli.ingest_portfolio import load_source
 from src.modules.character.schema import CharacterRead
 from src.modules.character.service import SHORT_REPLY, CharacterService, build_system_prompt
 from src.modules.knowledge.schema import DocumentDraft
 from src.modules.knowledge.service import KnowledgeService
 from src.modules.portfolio.models import PortfolioCatalog, PortfolioSection
-from src.modules.portfolio.repository import CatalogRepository, SectionRepository
+from src.modules.portfolio.repository import (
+    CatalogRepository,
+    FileRepository,
+    SectionRepository,
+)
 from src.modules.portfolio.schema import PortfolioSource
 from src.modules.portfolio.service import MEDIA_DIR, MEDIA_EXTENSIONS, PortfolioService
 
-CONTENT = Path(__file__).resolve().parents[4] / "content" / "portfolio"
+SAMPLE = Path(__file__).resolve().parents[4] / "content" / "sample"
 NOW = datetime(2026, 11, 16, tzinfo=UTC)
 CHARACTER = CharacterRead(
     id=uuid.uuid4(),
@@ -56,6 +60,17 @@ class FakeCatalogs(CatalogRepository):
     async def add(self, session, obj):
         self.rows[obj.id] = obj
         return obj
+
+
+class FakeFiles(FileRepository):
+    def __init__(self) -> None:
+        self.rows: dict[str, str] = {}
+
+    async def read_all(self, session) -> dict[str, str]:
+        return dict(self.rows)
+
+    async def save_all(self, session, files: Mapping[str, str]) -> None:
+        self.rows.update(files)
 
 
 class FakeSections(SectionRepository):
@@ -99,16 +114,16 @@ class FakeCharacters(CharacterService):
 
 
 def portfolio_service(
-    knowledge: KnowledgeService | None = None, content_dir: Path = CONTENT
+    knowledge: KnowledgeService | None = None, media_dir: Path = SAMPLE / MEDIA_DIR
 ) -> PortfolioService:
     return PortfolioService(
         db=FakeDatabase(),
         catalog_repository=FakeCatalogs(),
+        file_repository=FakeFiles(),
         section_repository=FakeSections(),
         knowledge_service=knowledge or FakeKnowledge(),
         character_service=FakeCharacters(),
-        files=TextFileDirectory(content_dir),
-        media=MediaDirectory(content_dir / MEDIA_DIR, MEDIA_EXTENSIONS),
+        media=MediaDirectory(media_dir, MEDIA_EXTENSIONS),
         character_slug="me",
         chunk_size=500,
         chunk_overlap=100,
@@ -116,4 +131,4 @@ def portfolio_service(
 
 
 def content_source() -> PortfolioSource:
-    return load_source(CONTENT)
+    return load_source(SAMPLE)

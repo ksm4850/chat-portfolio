@@ -10,7 +10,7 @@ from src.core.config import Settings
 from src.core.container import AppContainer
 from src.infrastructure.database import Database
 from src.infrastructure.embedding import Embedder, OpenAIEmbedder
-from src.infrastructure.files import MediaDirectory, TextFileDirectory
+from src.infrastructure.files import MediaDirectory
 from src.infrastructure.llm import ClaudeCliClient, LLMClient, OpenAIChatClient
 from src.infrastructure.rate_limit import RedisRateLimiter
 from src.infrastructure.security import PasswordHasher, TokenService
@@ -23,6 +23,7 @@ from src.modules.chat.service import ChatService
 from src.modules.chat.session_store import InMemorySessionStore, RedisSessionStore
 from src.modules.guide.service import GuideLogService, GuideService
 from src.modules.knowledge.service import KnowledgeService
+from src.modules.portfolio.repository import FileRepository
 from src.modules.portfolio.service import PortfolioService
 from src.modules.users.repository import UserRepository
 from src.modules.users.service import UserService
@@ -86,7 +87,7 @@ def test_module_providers_resolve() -> None:
     assert isinstance(container.chat().service(), ChatService)
     assert isinstance(container.voice().service(), VoiceService)
     assert isinstance(container.guide().log_service(), GuideLogService)
-    assert isinstance(container.portfolio().files(), TextFileDirectory)
+    assert isinstance(container.portfolio().file_repository(), FileRepository)
     assert isinstance(container.portfolio().media(), MediaDirectory)
     assert isinstance(container.portfolio().service(), PortfolioService)
     assert isinstance(container.guide().service(), GuideService)

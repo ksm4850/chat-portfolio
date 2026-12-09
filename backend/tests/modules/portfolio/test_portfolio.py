@@ -24,12 +24,12 @@ async def test_ingest_creates_one_document_per_md_with_located_chunks(
     [(prefix, drafts)] = knowledge.replaced
 
     assert prefix == "portfolio:"
-    assert len(drafts) == 17
-    decisions = next(d for d in drafts if d.source == "portfolio:cq-decisions.md")
+    assert len(drafts) == 5
+    decisions = next(d for d in drafts if d.source == "portfolio:relay-decisions.md")
     assert decisions.title.endswith(" - 기술적 고민")
-    chunk = next(c for c in decisions.chunks if c.meta["anchor"] == "cq-decisions-2")
+    chunk = next(c for c in decisions.chunks if c.meta["anchor"] == "relay-decisions-2")
     assert chunk.meta["view"] == "project"
-    assert chunk.meta["projectId"] == "cq"
+    assert chunk.meta["projectId"] == "relay"
     assert chunk.meta["tab"] == "decisions"
     assert chunk.meta["sectionTitle"].startswith("2. 방화벽 뒤 워커 접근")
     assert chunk.meta["path"].endswith("> 기술적 고민 > " + chunk.meta["sectionTitle"])
@@ -48,23 +48,23 @@ async def test_projects_without_tabs_are_listed_but_not_ingested(
     service: PortfolioService, knowledge: FakeKnowledge
 ) -> None:
     portfolio = await service.get_portfolio()
-    detail = await service.get_project("moeun-mvno")
+    detail = await service.get_project("legacy")
 
-    assert "moeun-mvno" in [p.id for p in portfolio.projects]
+    assert "legacy" in [p.id for p in portfolio.projects]
     assert detail.tabs == []
     assert detail.url is None
-    assert not any(anchor.startswith("moeun-") for anchor in await service.locations())
-    assert not any("moeun" in draft.source for draft in knowledge.replaced[0][1])
+    assert not any(anchor.startswith("legacy-") for anchor in await service.locations())
+    assert not any("legacy" in draft.source for draft in knowledge.replaced[0][1])
 
 
 async def test_notes_are_ingested_as_memory_located_at_first_section(
     service: PortfolioService, knowledge: FakeKnowledge
 ) -> None:
-    note = next(d for d in knowledge.replaced[0][1] if d.source == "portfolio:phenotype-best.md")
-    detail = await service.get_project("phenotype")
+    note = next(d for d in knowledge.replaced[0][1] if d.source == "portfolio:platform-note.md")
+    detail = await service.get_project("platform")
 
     assert note.chunks
-    assert {c.meta["anchor"] for c in note.chunks} == {"phenotype-overview-1"}
+    assert {c.meta["anchor"] for c in note.chunks} == {"platform-overview-1"}
     assert {c.meta["tab"] for c in note.chunks} == {"overview"}
     assert note.chunks[0].meta["sectionTitle"] == "가장 자신 있는 프로젝트로 꼽는 이유"
     assert "note" not in [t.id for t in detail.tabs]
@@ -81,20 +81,20 @@ def test_portfolio_api_hides_tab_files(api: TestClient) -> None:
     body = api.get("/api/v1/portfolio").json()
 
     assert set(body) == {"profile", "careers", "projects", "skills"}
-    cq = next(p for p in body["projects"] if p["id"] == "cq")
-    assert cq["url"] == "http://cq.pilab.co.kr"
-    assert cq["tabs"][0] == {"id": "overview", "label": "개요"}
+    relay = next(p for p in body["projects"] if p["id"] == "relay")
+    assert relay["url"] == "https://example.com"
+    assert relay["tabs"][0] == {"id": "overview", "label": "개요"}
     assert "projectIds" in body["careers"][0]
-    phenotype = next(p for p in body["projects"] if p["id"] == "phenotype")
-    assert "notes" not in phenotype
+    platform = next(p for p in body["projects"] if p["id"] == "platform")
+    assert "notes" not in platform
 
 
 def test_project_detail_returns_sections_per_tab(api: TestClient) -> None:
-    body = api.get("/api/v1/portfolio/projects/cq").json()
+    body = api.get("/api/v1/portfolio/projects/relay").json()
 
     decisions = next(t for t in body["tabs"] if t["id"] == "decisions")
     anchors = [s["anchor"] for s in decisions["sections"]]
-    assert anchors == [f"cq-decisions-{n}" for n in range(1, 6)]
+    assert anchors == [f"relay-decisions-{n}" for n in range(1, 6)]
     assert decisions["sections"][1]["level"] == 3
     assert decisions["sections"][1]["body"].startswith("> 워커·릴레이 모두 NATS")
 

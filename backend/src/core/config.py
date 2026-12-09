@@ -106,7 +106,7 @@ class Settings(BaseSettings):
     # 전체 방문자 합계. 비용 상한이다.
     chat_llm_calls_per_day: int = 500
 
-    # 포트폴리오 원본(projects.json + md). 관리자 화면에서 md 를 고치면 이 디렉터리에 쓴다.
+    # 포트폴리오 이미지·동영상(medias/)을 두는 디렉터리. md·카탈로그 원본은 DB 에 있다.
     portfolio_content_dir: Path = Path("../content/portfolio")
 
     # 포트폴리오 안내(AG-UI). 수집한 포트폴리오 문서를 이 캐릭터의 기억으로 넣고,

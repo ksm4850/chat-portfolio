@@ -1,0 +1,67 @@
+{
+  "profile": { "name": "홍길동" },
+  "careers": [
+    {
+      "company": "예시랩",
+      "period": "2024.01 ~ 2025.12",
+      "description": "예시 회사 설명",
+      "roles": ["Backend", "Infra"],
+      "projectIds": ["infra", "relay", "platform"]
+    },
+    {
+      "company": "예시넷",
+      "period": "2022.01 ~ 2023.06",
+      "description": "예전 회사 설명",
+      "roles": ["Backend"],
+      "projectIds": ["legacy"]
+    }
+  ],
+  "projects": [
+    {
+      "id": "platform",
+      "company": "예시랩",
+      "title": "데이터 수집 플랫폼",
+      "period": "2025.06 ~ 2025.12",
+      "summary": "기기 이벤트를 모아 연구자에게 보여 주는 예시 플랫폼",
+      "stacks": ["Python", "FastAPI", "PostgreSQL"],
+      "tabs": [{ "id": "overview", "label": "개요", "file": "platform-overview.md" }],
+      "notes": ["platform-note.md"]
+    },
+    {
+      "id": "relay",
+      "company": "예시랩",
+      "title": "실험 릴레이 서비스",
+      "period": "2025.01 ~ 2025.05",
+      "summary": "방화벽 뒤 워커에 실험을 전달하는 예시 서비스",
+      "stacks": ["Go", "NATS"],
+      "url": "https://example.com",
+      "tabs": [
+        { "id": "overview", "label": "개요", "file": "relay-overview.md" },
+        { "id": "decisions", "label": "기술적 고민", "file": "relay-decisions.md" }
+      ]
+    },
+    {
+      "id": "infra",
+      "company": "예시랩",
+      "title": "서버 인프라 전환",
+      "period": "2024.01 ~ 2024.12",
+      "summary": "흩어진 서버를 하나의 배포 구조로 합친 예시 작업",
+      "stacks": ["AWS", "Docker", "Traefik"],
+      "tabs": [{ "id": "overview", "label": "개요", "file": "infra-overview.md" }],
+      "media": ["medias/sample/diagram.png"]
+    },
+    {
+      "id": "legacy",
+      "company": "예시넷",
+      "title": "상세 문서 없는 프로젝트",
+      "period": "2022.01 ~ 2023.06",
+      "summary": "탭 없이 목록에만 보이는 예시",
+      "stacks": ["Java"],
+      "tabs": []
+    }
+  ],
+  "skills": [
+    { "category": "Backend", "items": ["Python", "Go", "PostgreSQL"] },
+    { "category": "DevOps / Infra", "items": ["Docker", "AWS", "Traefik"] }
+  ]
+}

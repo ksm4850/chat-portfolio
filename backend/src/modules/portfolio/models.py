@@ -9,12 +9,21 @@ from src.infrastructure.database import Base, TimestampMixin
 
 
 class PortfolioCatalog(Base, TimestampMixin):
-    """projects.json 원본(프로필·경력·프로젝트·기술). 수집할 때마다 한 행을 통째로 바꾼다."""
+    """카탈로그 원본(프로필·경력·프로젝트·기술, 예전 projects.json). 한 행을 통째로 바꾼다."""
 
     __tablename__ = "portfolio_catalogs"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     data: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+
+
+class PortfolioFile(Base, TimestampMixin):
+    """탭·노트 md 원본. 카탈로그가 `name` 으로 가리킨다."""
+
+    __tablename__ = "portfolio_files"
+
+    name: Mapped[str] = mapped_column(String(200), primary_key=True)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
 
 
 class PortfolioSection(Base):

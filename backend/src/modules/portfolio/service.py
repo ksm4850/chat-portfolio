@@ -2,27 +2,33 @@ import asyncio
 from collections import defaultdict
 from pathlib import Path
 
-from pydantic import ValidationError
-
 from src.infrastructure.database import Database
-from src.infrastructure.files import MediaDirectory, TextFileDirectory
+from src.infrastructure.files import InvalidFileNameError, MediaDirectory
 from src.infrastructure.logging import get_logger
 from src.modules.character.service import CharacterService
 from src.modules.knowledge.chunking import split_text
 from src.modules.knowledge.schema import ChunkDraft, DocumentDraft
 from src.modules.knowledge.service import IMPORTED_SOURCE_PREFIX, KnowledgeService
 from src.modules.portfolio.exceptions import (
+    InvalidMediaPathError,
     InvalidPortfolioSourceError,
     MediaNotFoundError,
+    MediaTooLargeError,
     PortfolioNotIngestedError,
     ProjectNotFoundError,
     SourceFileNotFoundError,
 )
 from src.modules.portfolio.markdown import ParsedSection, plain_text, split_sections
 from src.modules.portfolio.models import PortfolioCatalog, PortfolioSection
-from src.modules.portfolio.repository import CATALOG_ID, CatalogRepository, SectionRepository
+from src.modules.portfolio.repository import (
+    CATALOG_ID,
+    CatalogRepository,
+    FileRepository,
+    SectionRepository,
+)
 from src.modules.portfolio.schema import (
     IngestResult,
+    MediaRead,
     Portfolio,
     PortfolioSource,
     ProjectDetail,
@@ -41,36 +47,36 @@ from src.modules.portfolio.schema import (
 logger = get_logger(__name__)
 
 SOURCE_PREFIX = IMPORTED_SOURCE_PREFIX
-CATALOG_FILE = "projects.json"
-# 원본 md·projects.json 은 이미지를 `medias/...`(원본 디렉터리 기준 상대 경로)로 가리킨다.
+# md·카탈로그는 이미지를 `medias/...`(원본 디렉터리 기준 상대 경로)로 가리킨다.
 MEDIA_DIR = "medias"
 # SVG 는 스크립트를 담을 수 있어 받지 않는다.
 MEDIA_EXTENSIONS = frozenset({".png", ".jpg", ".jpeg", ".gif", ".webp", ".mp4", ".webm"})
+MEDIA_MAX_BYTES = 30 * 1024 * 1024
 
 # 수집은 포트폴리오 문서 전체를 지우고 다시 넣는다. 동시에 돌면 문서가 겹쳐 들어간다.
 _ingest_lock = asyncio.Lock()
 
 
 class PortfolioService:
-    """포트폴리오 원본(projects.json + md)을 화면용 섹션과 캐릭터 기억 청크로 저장하고 읽어 준다."""
+    """포트폴리오 원본(DB 의 카탈로그 + md)을 화면 섹션과 캐릭터 기억 청크로 저장하고 읽어 준다."""
 
     def __init__(
         self,
         db: Database,
         catalog_repository: CatalogRepository,
+        file_repository: FileRepository,
         section_repository: SectionRepository,
         knowledge_service: KnowledgeService,
         character_service: CharacterService,
-        files: TextFileDirectory,
         media: MediaDirectory,
         character_slug: str,
         chunk_size: int,
         chunk_overlap: int,
     ) -> None:
         self._db = db
-        self._files = files
         self._media = media
         self._catalogs = catalog_repository
+        self._files = file_repository
         self._sections = section_repository
         self._knowledge = knowledge_service
         self._characters = character_service
@@ -79,16 +85,17 @@ class PortfolioService:
         self._chunk_overlap = chunk_overlap
 
     async def ingest(self, source: PortfolioSource) -> IngestResult:
-        """다시 실행해도 결과가 같다. 관리자 화면에서 넣은 기억 문서는 건드리지 않는다."""
+        """`source` 를 원본으로 저장하고 수집한다. 실패하면 원본도 바뀌지 않는다.
+
+        다시 실행해도 결과가 같다. 관리자 화면에서 넣은 기억 문서는 건드리지 않는다.
+        """
         character = await self._characters.get_by_slug(self._character_slug)
         rows: list[PortfolioSection] = []
         drafts: list[DocumentDraft] = []
         for project in source.catalog.projects:
             # 탭이 없는 프로젝트는 목록에만 보인다.
             for tab in project.tabs:
-                markdown = source.files.get(tab.file)
-                if markdown is None:
-                    raise InvalidPortfolioSourceError(f"md 파일이 없다: {tab.file}")
+                markdown = _markdown(source, tab.file)
                 sections = split_sections(markdown, project.id, tab.id)
                 rows.extend(
                     PortfolioSection(
@@ -125,6 +132,7 @@ class PortfolioService:
                 await self._catalogs.add(session, PortfolioCatalog(id=CATALOG_ID, data=data))
             else:
                 catalog.data = data
+            await self._files.save_all(session, source.files)
             await self._sections.delete_all(session)
             await self._sections.add_all(session, rows)
 
@@ -138,50 +146,45 @@ class PortfolioService:
         return result
 
     async def load_source(self) -> PortfolioSource:
-        try:
-            catalog = await self._files.read(CATALOG_FILE)
-            files = await self._files.read_many("*.md")
-        except OSError as exc:
-            raise InvalidPortfolioSourceError(f"원본을 읽지 못했다: {exc.strerror}") from exc
-        try:
-            return PortfolioSource(catalog=SourceCatalog.model_validate_json(catalog), files=files)
-        except ValidationError as exc:
-            raise InvalidPortfolioSourceError(f"{CATALOG_FILE} 형식이 올바르지 않다.") from exc
+        async with self._db.read() as session:
+            catalog = await self._catalogs.get(session, CATALOG_ID)
+            if catalog is None:
+                raise PortfolioNotIngestedError()
+            files = await self._files.read_all(session)
+            return PortfolioSource(catalog=SourceCatalog.model_validate(catalog.data), files=files)
 
     async def reingest(self) -> IngestResult:
         async with _ingest_lock:
             return await self.ingest(await self.load_source())
 
     async def list_source_files(self) -> list[SourceFileRead]:
-        catalog = (await self.load_source()).catalog
-        return [_source_file(project, tab) for project in catalog.projects for tab in project.tabs]
+        return _source_files((await self.load_source()).catalog)
 
     async def read_source_file(self, file: str) -> SourceFileContent:
         source = await self.load_source()
-        project, tab = _find_tab(source.catalog, file)
-        return SourceFileContent(
-            **_source_file(project, tab).model_dump(), content=_markdown(source, file)
-        )
+        listed = _find_file(source.catalog, file)
+        # 카탈로그에 막 추가해 아직 내용이 없는 파일은 빈 문서로 연다.
+        return SourceFileContent(**listed.model_dump(), content=source.files.get(file, ""))
 
     async def update_source_file(self, file: str, content: str) -> IngestResult:
-        """원본 md 를 바꾸고 다시 수집한다. 수집이 실패하면 파일을 되돌린다."""
+        """원본 md 를 바꾸고 다시 수집한다."""
         async with _ingest_lock:
             source = await self.load_source()
-            _find_tab(source.catalog, file)
-            previous = _markdown(source, file)
+            _find_file(source.catalog, file)
             source.files[file] = content
-            await self._write(file, content)
-            try:
-                return await self.ingest(source)
-            except BaseException:
-                await self._write(file, previous)
-                raise
+            return await self.ingest(source)
 
-    async def _write(self, file: str, content: str) -> None:
-        try:
-            await self._files.write(file, content)
-        except OSError as exc:
-            raise InvalidPortfolioSourceError(f"원본을 쓰지 못했다: {exc.strerror}") from exc
+    async def read_catalog(self) -> SourceCatalog:
+        return (await self.load_source()).catalog
+
+    async def update_catalog(self, catalog: SourceCatalog) -> IngestResult:
+        """카탈로그를 바꾸고 다시 수집한다. 새로 가리킨 md 는 빈 문서로 만든다."""
+        async with _ingest_lock:
+            source = await self.load_source()
+            source.catalog = catalog
+            for listed in _source_files(catalog):
+                source.files.setdefault(listed.file, "")
+            return await self.ingest(source)
 
     async def media_file(self, path: str) -> Path:
         """`medias/` 아래 경로(예: play/cq-graph.png)의 실제 파일."""
@@ -189,6 +192,24 @@ class PortfolioService:
         if found is None:
             raise MediaNotFoundError()
         return found
+
+    async def list_media(self) -> list[MediaRead]:
+        return [MediaRead(path=f.path, size=f.size) for f in await self._media.list_files()]
+
+    async def save_media(self, path: str, data: bytes) -> MediaRead:
+        if len(data) > MEDIA_MAX_BYTES:
+            raise MediaTooLargeError()
+        try:
+            await self._media.write(path, data)
+        except InvalidFileNameError as exc:
+            raise InvalidMediaPathError() from exc
+        logger.info("미디어 저장", extra={"path": path, "size": len(data)})
+        return MediaRead(path=path, size=len(data))
+
+    async def delete_media(self, path: str) -> None:
+        if not await self._media.delete(path):
+            raise MediaNotFoundError()
+        logger.info("미디어 삭제", extra={"path": path})
 
     async def get_portfolio(self) -> Portfolio:
         catalog = await self._catalog()
@@ -306,12 +327,40 @@ class PortfolioService:
         )
 
 
-def _find_tab(catalog: SourceCatalog, file: str) -> tuple[SourceProject, SourceTab]:
+def _source_files(catalog: SourceCatalog) -> list[SourceFileRead]:
+    files: list[SourceFileRead] = []
     for project in catalog.projects:
-        for tab in project.tabs:
-            if tab.file == file:
-                return project, tab
-    raise SourceFileNotFoundError()
+        base = {"project_id": project.id, "project_title": project.title}
+        files += [
+            SourceFileRead(
+                file=tab.file,
+                source=f"{SOURCE_PREFIX}{tab.file}",
+                kind="tab",
+                tab_id=tab.id,
+                tab_label=tab.label,
+                **base,
+            )
+            for tab in project.tabs
+        ]
+        files += [
+            SourceFileRead(
+                file=note,
+                source=f"{SOURCE_PREFIX}{note}",
+                kind="note",
+                tab_id=None,
+                tab_label=None,
+                **base,
+            )
+            for note in project.notes
+        ]
+    return files
+
+
+def _find_file(catalog: SourceCatalog, file: str) -> SourceFileRead:
+    found = next((f for f in _source_files(catalog) if f.file == file), None)
+    if found is None:
+        raise SourceFileNotFoundError()
+    return found
 
 
 def _markdown(source: PortfolioSource, file: str) -> str:
@@ -319,17 +368,6 @@ def _markdown(source: PortfolioSource, file: str) -> str:
     if markdown is None:
         raise InvalidPortfolioSourceError(f"md 파일이 없다: {file}")
     return markdown
-
-
-def _source_file(project: SourceProject, tab: SourceTab) -> SourceFileRead:
-    return SourceFileRead(
-        file=tab.file,
-        source=f"{SOURCE_PREFIX}{tab.file}",
-        project_id=project.id,
-        project_title=project.title,
-        tab_id=tab.id,
-        tab_label=tab.label,
-    )
 
 
 def _summary(project: SourceProject) -> ProjectSummary:

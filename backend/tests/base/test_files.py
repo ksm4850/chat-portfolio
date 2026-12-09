@@ -2,29 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from src.infrastructure.files import InvalidFileNameError, MediaDirectory, TextFileDirectory
-
-
-@pytest.mark.parametrize("name", ["", ".", "..", "../x.md", "sub/x.md", "/etc/passwd"])
-async def test_rejects_paths_outside_directory(tmp_path: Path, name: str) -> None:
-    files = TextFileDirectory(tmp_path)
-
-    with pytest.raises(InvalidFileNameError):
-        await files.write(name, "x")
-    with pytest.raises(InvalidFileNameError):
-        await files.read(name)
-
-
-async def test_write_replaces_file_without_leftovers(tmp_path: Path) -> None:
-    files = TextFileDirectory(tmp_path)
-    (tmp_path / "a.md").write_text("old", encoding="utf-8")
-
-    await files.write("a.md", "새 내용")
-
-    assert await files.read("a.md") == "새 내용"
-    assert await files.read_many("*.md") == {"a.md": "새 내용"}
-    assert [p.name for p in tmp_path.iterdir()] == ["a.md"]
-
+from src.infrastructure.files import InvalidFileNameError, MediaDirectory
 
 EXTENSIONS = frozenset({".png"})
 
@@ -60,3 +38,27 @@ async def test_media_rejects_symlink_out_of_root(tmp_path: Path) -> None:
     (root / "link.png").symlink_to(tmp_path / "secret.png")
 
     assert await MediaDirectory(root, EXTENSIONS).find("link.png") is None
+
+
+@pytest.mark.parametrize(
+    "name", ["", "../x.png", "a/../../x.png", "/etc/x.png", ".hidden.png", "a/.b/x.png", "x.txt"]
+)
+async def test_media_write_rejects_paths_outside_or_not_allowed(tmp_path: Path, name: str) -> None:
+    with pytest.raises(InvalidFileNameError):
+        await MediaDirectory(tmp_path, EXTENSIONS).write(name, b"x")
+
+    assert list(tmp_path.iterdir()) == []
+
+
+async def test_media_write_list_delete(tmp_path: Path) -> None:
+    media = MediaDirectory(tmp_path / "medias", EXTENSIONS)
+
+    assert await media.list_files() == []
+    await media.write("a/b.png", b"old")
+    await media.write("a/b.png", b"new")
+    (tmp_path / "medias" / "a" / ".c.png").write_bytes(b"x")
+
+    assert [(f.path, f.size) for f in await media.list_files()] == [("a/b.png", 3)]
+    assert (tmp_path / "medias" / "a" / "b.png").read_bytes() == b"new"
+    assert await media.delete("a/b.png") is True
+    assert await media.delete("a/b.png") is False

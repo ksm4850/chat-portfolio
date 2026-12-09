@@ -1,8 +1,9 @@
-"""포트폴리오 원본(projects.json + md)을 수집해 화면용 섹션과 캐릭터 기억 청크로 저장한다.
+"""포트폴리오를 다시 수집해 화면용 섹션과 캐릭터 기억 청크로 저장한다.
 
-다시 실행하면 포트폴리오 문서만 지우고 다시 넣는다. 관리자 화면에서 넣은 기억은 그대로 둔다.
+원본은 DB(카탈로그 + md)다. `--dir` 을 주면 그 디렉터리의 projects.json + *.md 를
+원본으로 DB 에 넣고 수집한다(처음 옮길 때). 관리자 화면에서 넣은 기억은 그대로 둔다.
 
-uv run python -m src.interfaces.cli.ingest_portfolio [--dir ../content/portfolio]
+uv run python -m src.interfaces.cli.ingest_portfolio [--dir 디렉터리]
 """
 
 import argparse
@@ -26,15 +27,16 @@ def load_source(directory: Path) -> PortfolioSource:
     return PortfolioSource(catalog=catalog, files=files)
 
 
-async def ingest_portfolio(directory: Path) -> IngestResult:
-    source = load_source(directory)
+async def ingest_portfolio(directory: Path | None) -> IngestResult:
+    source = load_source(directory) if directory else None
     async with app_container() as container:
-        return await container.portfolio.service().ingest(source)
+        service = container.portfolio.service()
+        return await (service.ingest(source) if source else service.reingest())
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="포트폴리오 콘텐츠를 수집한다.")
-    parser.add_argument("--dir", type=Path, default=Path("../content/portfolio"))
+    parser.add_argument("--dir", type=Path, help="이 디렉터리의 원본을 DB 에 넣고 수집한다.")
     args = parser.parse_args()
 
     try:

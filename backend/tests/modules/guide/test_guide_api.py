@@ -64,13 +64,13 @@ OPTIONS = GuideOptions(
 )
 MEMORY_DOC = uuid.uuid4()
 MANUAL_PLACEMENT = "어느 서비스를 어느 서버에 둘지 사람이 리소스 여유를 보고 직접 정하는 수동 배치"
-ECS_DOC = uuid.uuid4()
+INFRA_DOC = uuid.uuid4()
 
 
 def portfolio_hit(anchor: str, score: float, content: str = "본문") -> SearchHit:
     return SearchHit(
-        document_id=ECS_DOC,
-        title="AWS 인프라 구축·운영 및 ECS 전환 - 개요",
+        document_id=INFRA_DOC,
+        title="서버 인프라 전환 - 개요",
         content=content,
         score=score,
         meta={"view": "project", "anchor": anchor},
@@ -338,11 +338,11 @@ async def locations(portfolio: PortfolioService) -> dict[str, SectionLocation]:
 def test_fallback_opens_top_section_after_text(client, container, search, locations) -> None:
     _options(container, llm_enabled=False)
     search.hits = [
-        portfolio_hit("ecs-overview-2", 0.66, "Traefik 단일 진입점"),
-        portfolio_hit("ecs-overview-2", 0.65),
+        portfolio_hit("infra-overview-2", 0.66, "Traefik 단일 진입점"),
+        portfolio_hit("infra-overview-2", 0.65),
         memory_hit(0.6),
-        portfolio_hit("ecs-overview-3", 0.5),
-        portfolio_hit("ecs-overview-1", 0.47),
+        portfolio_hit("infra-overview-3", 0.5),
+        portfolio_hit("infra-overview-1", 0.47),
     ]
 
     events = _run(client)
@@ -361,25 +361,23 @@ def test_fallback_opens_top_section_after_text(client, container, search, locati
     assert events[0] == {"type": "RUN_STARTED", "threadId": "thread_1", "runId": "run_1"}
     sources = _sources(events)
     assert [s["location"] and s["location"]["anchor"] for s in sources] == [
-        "ecs-overview-2",
+        "infra-overview-2",
         None,
-        "ecs-overview-3",
+        "infra-overview-3",
     ]
-    assert sources[0]["title"] == (
-        "AWS 인프라 구축·운영 및 ECS 전환 - 개요 > 1차: AWS + Docker Swarm 통합 - 요금 최적화"
-    )
+    assert sources[0]["title"] == ("서버 인프라 전환 - 개요 > 1차: Docker Swarm 통합")
     assert sources[0]["snippet"] == "Traefik 단일 진입점"
     [(_, navigate), (_, highlight)] = _tools(events)
-    assert navigate == {"view": "project", "projectId": "ecs", "tab": "overview"}
-    assert highlight["anchor"] == "ecs-overview-2"
-    assert contains_quote(locations["ecs-overview-2"].plain, highlight["quote"])
+    assert navigate == {"view": "project", "projectId": "infra", "tab": "overview"}
+    assert highlight["anchor"] == "infra-overview-2"
+    assert contains_quote(locations["infra-overview-2"].plain, highlight["quote"])
     assert len(highlight["quote"]) <= 80
     assert _text(events).startswith("관련 내용을 찾았습니다.")
 
 
 def test_fallback_without_location_on_top_sends_sources_only(client, container, search) -> None:
     _options(container, llm_enabled=False)
-    search.hits = [memory_hit(0.7), portfolio_hit("ecs-overview-2", 0.6)]
+    search.hits = [memory_hit(0.7), portfolio_hit("infra-overview-2", 0.6)]
 
     events = _run(client)
 
@@ -390,7 +388,7 @@ def test_fallback_without_location_on_top_sends_sources_only(client, container, 
 
 def test_fallback_below_action_score_does_not_move_screen(client, container, search) -> None:
     _options(container, llm_enabled=False)
-    search.hits = [portfolio_hit("ecs-overview-2", 0.5)]
+    search.hits = [portfolio_hit("infra-overview-2", 0.5)]
 
     events = _run(client)
 
@@ -400,7 +398,7 @@ def test_fallback_below_action_score_does_not_move_screen(client, container, sea
 
 def test_unrelated_question_gets_no_sources(client, container, search) -> None:
     _options(container, llm_enabled=False)
-    search.hits = [memory_hit(0.44), portfolio_hit("ecs-overview-2", 0.4)]
+    search.hits = [memory_hit(0.44), portfolio_hit("infra-overview-2", 0.4)]
 
     events = _run(client, _body("좋아하는 음식은?"))
 
@@ -410,13 +408,13 @@ def test_unrelated_question_gets_no_sources(client, container, search) -> None:
 
 
 def test_llm_markers_become_tool_calls_inside_text(client, search, llm: ScriptedLLM) -> None:
-    search.hits = [portfolio_hit("ecs-overview-2", 0.66), memory_hit(0.6)]
+    search.hits = [portfolio_hit("infra-overview-2", 0.66), memory_hit(0.6)]
     answer = (
         "수동 배치였습니다."
-        f"[[show:ecs-overview-1|{MANUAL_PLACEMENT}]]"
-        " Swarm 으로 합쳤습니다.[[show:ecs-overview-2|서버마다 각자 운영하던 Nginx를 없애고]]"
+        f"[[show:infra-overview-1|{MANUAL_PLACEMENT}]]"
+        " Swarm 으로 합쳤습니다.[[show:infra-overview-2|서버마다 각자 운영하던 Nginx를 없애고]]"
         " 없는 위치[[show:nope-x-1]]"
-        " 틀린 인용[[show:ecs-overview-3|이런 문장은 없습니다]] 끝입니다."
+        " 틀린 인용[[show:infra-overview-3|이런 문장은 없습니다]] 끝입니다."
     )
     llm.deltas = [answer[i : i + 7] for i in range(0, len(answer), 7)]
 
@@ -440,19 +438,19 @@ def test_llm_markers_become_tool_calls_inside_text(client, search, llm: Scripted
         "RUN_FINISHED",
     ]
     assert _tools(events) == [
-        ("navigate", {"view": "project", "projectId": "ecs", "tab": "overview"}),
+        ("navigate", {"view": "project", "projectId": "infra", "tab": "overview"}),
         (
             "highlight",
             {
-                "anchor": "ecs-overview-1",
+                "anchor": "infra-overview-1",
                 "quote": MANUAL_PLACEMENT,
             },
         ),
         (
             "highlight",
-            {"anchor": "ecs-overview-2", "quote": "서버마다 각자 운영하던 Nginx를 없애고"},
+            {"anchor": "infra-overview-2", "quote": "서버마다 각자 운영하던 Nginx를 없애고"},
         ),
-        ("highlight", {"anchor": "ecs-overview-3"}),
+        ("highlight", {"anchor": "infra-overview-3"}),
     ]
     assert (
         _text(events) == "수동 배치였습니다. Swarm 으로 합쳤습니다. 없는 위치 틀린 인용 끝입니다."
@@ -462,19 +460,19 @@ def test_llm_markers_become_tool_calls_inside_text(client, search, llm: Scripted
 
 
 def test_view_markers_switch_screens(client, search, llm: ScriptedLLM, logs) -> None:
-    search.hits = [portfolio_hit("ecs-overview-2", 0.66)]
+    search.hits = [portfolio_hit("infra-overview-2", 0.66)]
     llm.deltas = [
         "모은넷에서 일했습니다.[[view:career]]",
         " 같은 화면[[view:career]] 없는 화면[[view:blog]]",
-        " ECS 로 옮겼습니다.[[show:ecs-overview-2]] 다시 경력[[view:career]] 끝.",
+        " ECS 로 옮겼습니다.[[show:infra-overview-2]] 다시 경력[[view:career]] 끝.",
     ]
 
     events = _run(client)
 
     assert _tools(events) == [
         ("navigate", {"view": "career"}),
-        ("navigate", {"view": "project", "projectId": "ecs", "tab": "overview"}),
-        ("highlight", {"anchor": "ecs-overview-2"}),
+        ("navigate", {"view": "project", "projectId": "infra", "tab": "overview"}),
+        ("highlight", {"anchor": "infra-overview-2"}),
         ("navigate", {"view": "career"}),
     ]
     assert _text(events) == (
@@ -483,33 +481,33 @@ def test_view_markers_switch_screens(client, search, llm: ScriptedLLM, logs) -> 
     assert logs.entries[0].anchors == [
         "view:career",
         "view:career",
-        "ecs-overview-2",
+        "infra-overview-2",
         "view:career",
     ]
 
 
 def test_repeated_highlight_is_dropped(client, search, llm: ScriptedLLM, logs) -> None:
-    search.hits = [portfolio_hit("ecs-overview-2", 0.66)]
+    search.hits = [portfolio_hit("infra-overview-2", 0.66)]
     llm.deltas = [
-        "혼자 맡았습니다.[[show:ecs-overview-2|노트에만 있는 문장]]",
-        " 운영했습니다.[[show:ecs-overview-2]]",
-        " 경력[[view:career]] 다시[[show:ecs-overview-2]]",
-        " Nginx 를 없앴습니다.[[show:ecs-overview-2|서버마다 각자 운영하던 Nginx를 없애고]] 끝.",
+        "혼자 맡았습니다.[[show:infra-overview-2|노트에만 있는 문장]]",
+        " 운영했습니다.[[show:infra-overview-2]]",
+        " 경력[[view:career]] 다시[[show:infra-overview-2]]",
+        " Nginx 를 없앴습니다.[[show:infra-overview-2|서버마다 각자 운영하던 Nginx를 없애고]] 끝.",
     ]
 
     events = _run(client)
 
     assert _tools(events) == [
-        ("navigate", {"view": "project", "projectId": "ecs", "tab": "overview"}),
-        ("highlight", {"anchor": "ecs-overview-2"}),
+        ("navigate", {"view": "project", "projectId": "infra", "tab": "overview"}),
+        ("highlight", {"anchor": "infra-overview-2"}),
         ("navigate", {"view": "career"}),
-        ("navigate", {"view": "project", "projectId": "ecs", "tab": "overview"}),
+        ("navigate", {"view": "project", "projectId": "infra", "tab": "overview"}),
         (
             "highlight",
-            {"anchor": "ecs-overview-2", "quote": "서버마다 각자 운영하던 Nginx를 없애고"},
+            {"anchor": "infra-overview-2", "quote": "서버마다 각자 운영하던 Nginx를 없애고"},
         ),
     ]
-    assert logs.entries[0].anchors.count("ecs-overview-2") == 4
+    assert logs.entries[0].anchors.count("infra-overview-2") == 4
 
 
 def test_view_marker_needs_navigate_capability(client, search, llm: ScriptedLLM) -> None:
@@ -523,7 +521,7 @@ def test_view_marker_needs_navigate_capability(client, search, llm: ScriptedLLM)
 
 
 def test_llm_prompt_puts_materials_with_question_not_client_history(client, search, llm) -> None:
-    search.hits = [portfolio_hit("ecs-overview-2", 0.66), memory_hit(0.6), memory_hit(0.3)]
+    search.hits = [portfolio_hit("infra-overview-2", 0.66), memory_hit(0.6), memory_hit(0.3)]
     llm.deltas = ["답입니다."]
 
     _run(client)
@@ -538,7 +536,7 @@ def test_llm_prompt_puts_materials_with_question_not_client_history(client, sear
     [message] = messages
     content = message.content
     assert message.role == "user"
-    assert "[자료 1] anchor=ecs-overview-2 (AWS 인프라 구축·운영 및 ECS 전환 > 개요 > " in content
+    assert "[자료 1] anchor=infra-overview-2 (서버 인프라 전환 > 개요 > " in content
     assert "[자료 2] (기억 문서: 경력 - 플레이아이디어랩)" in content
     assert "[자료 3]" not in content
     assert "이전 질문" not in content
@@ -547,7 +545,7 @@ def test_llm_prompt_puts_materials_with_question_not_client_history(client, sear
 
 
 def test_llm_failure_switches_to_fallback_in_same_run(client, search, llm: ScriptedLLM) -> None:
-    search.hits = [portfolio_hit("ecs-overview-2", 0.66)]
+    search.hits = [portfolio_hit("infra-overview-2", 0.66)]
     llm.fail = True
 
     events = _run(client)
@@ -570,7 +568,7 @@ def test_daily_llm_quota_exceeded_falls_back_instead_of_429(
     client, container, search, llm: ScriptedLLM
 ) -> None:
     container.chat_limits.override(providers.Object(replace(LIMITS, llm_calls_per_day=1)))
-    search.hits = [portfolio_hit("ecs-overview-2", 0.66)]
+    search.hits = [portfolio_hit("infra-overview-2", 0.66)]
     llm.deltas = ["답입니다."]
 
     first = _run(client)
@@ -583,7 +581,7 @@ def test_daily_llm_quota_exceeded_falls_back_instead_of_429(
 
 def test_capabilities_filter_tools(client, container, search) -> None:
     _options(container, llm_enabled=False)
-    search.hits = [portfolio_hit("ecs-overview-2", 0.66)]
+    search.hits = [portfolio_hit("infra-overview-2", 0.66)]
     body = _body(forwardedProps={"capabilities": ["highlight@1", "navigate@2"]})
 
     events = _run(client, body)
@@ -628,8 +626,8 @@ def _with_ga(ga_client_id: str) -> dict:
 
 
 def test_run_is_recorded_with_ga_client_id(client, llm, search, logs) -> None:
-    search.hits = [portfolio_hit("ecs-overview-2", 0.7), memory_hit(0.5)]
-    llm.deltas = ["Traefik 으로 합쳤습니다.", "[[show:ecs-overview-2]]"]
+    search.hits = [portfolio_hit("infra-overview-2", 0.7), memory_hit(0.5)]
+    llm.deltas = ["Traefik 으로 합쳤습니다.", "[[show:infra-overview-2]]"]
 
     events = _run(client, _with_ga("1234567890.1700000000"))
 
@@ -637,7 +635,7 @@ def test_run_is_recorded_with_ga_client_id(client, llm, search, logs) -> None:
     assert entry.question == "인프라를 AWS로 변경하면서 어떤 문제를 겪었나요?"
     assert entry.answer == _text(events) == "Traefik 으로 합쳤습니다."
     assert entry.mode == "llm"
-    assert entry.anchors == ["ecs-overview-2"]
+    assert entry.anchors == ["infra-overview-2"]
     assert entry.scores == [0.7, 0.5]
     assert entry.thread_id == "thread_1"
     assert entry.ga_client_id == "1234567890.1700000000"
@@ -657,7 +655,7 @@ def test_malformed_ga_client_id_is_dropped(client, llm, search, logs, value) -> 
 
 
 def test_llm_failure_is_recorded_as_fallback(client, llm, search, logs) -> None:
-    search.hits = [portfolio_hit("ecs-overview-2", 0.7)]
+    search.hits = [portfolio_hit("infra-overview-2", 0.7)]
     llm.fail = True
 
     events = _run(client)
@@ -666,7 +664,7 @@ def test_llm_failure_is_recorded_as_fallback(client, llm, search, logs) -> None:
     assert entry.mode == "fallback"
     assert entry.answer == _text(events)
     assert entry.input_tokens is None
-    assert entry.anchors == ["ecs-overview-2"]
+    assert entry.anchors == ["infra-overview-2"]
 
 
 def test_record_failure_does_not_break_run(client, llm, search, logs) -> None:
@@ -755,8 +753,8 @@ def test_admin_stats_defaults_and_limits(app, client, logs) -> None:
 
 
 def test_run_is_traced_step_by_step(client, llm, search, logs, tracer) -> None:
-    search.hits = [portfolio_hit("ecs-overview-2", 0.7, "Traefik 단일 진입점"), memory_hit(0.5)]
-    llm.deltas = ["Traefik 으로 합쳤습니다.", "[[show:ecs-overview-2]]"]
+    search.hits = [portfolio_hit("infra-overview-2", 0.7, "Traefik 단일 진입점"), memory_hit(0.5)]
+    llm.deltas = ["Traefik 으로 합쳤습니다.", "[[show:infra-overview-2]]"]
 
     events = _run(client, _with_ga("1234567890.1700000000"))
 
@@ -766,12 +764,12 @@ def test_run_is_traced_step_by_step(client, llm, search, logs, tracer) -> None:
     assert trace.start["metadata"] == {"gaClientId": "1234567890.1700000000"}
     retrieval, generation = trace.steps
     assert (retrieval.name, retrieval.kind) == ("retrieval", "retriever")
-    assert [hit["anchor"] for hit in retrieval.ended["output"]] == ["ecs-overview-2", None]
+    assert [hit["anchor"] for hit in retrieval.ended["output"]] == ["infra-overview-2", None]
     assert set(retrieval.ended["metadata"]) == {"embeddingMs", "searchMs"}
     assert (generation.kind, generation.model) == ("generation", "fake-model")
     assert generation.input[0]["role"] == "system"
     assert generation.first_token_seen
-    assert generation.ended["output"] == "Traefik 으로 합쳤습니다.[[show:ecs-overview-2]]"
+    assert generation.ended["output"] == "Traefik 으로 합쳤습니다.[[show:infra-overview-2]]"
     assert generation.ended["usage"].input_tokens == 1200
     assert generation.ended["error"] is None
     assert trace.ended["output"] == _text(events)
@@ -809,9 +807,9 @@ def _ask(question: str, thread: str = "thread_1") -> dict:
 
 
 def test_follow_up_question_gets_previous_turn_as_conversation(client, search, llm) -> None:
-    search.hits = [portfolio_hit("ecs-overview-2", 0.66)]
+    search.hits = [portfolio_hit("infra-overview-2", 0.66)]
     headers = _headers(client)
-    llm.deltas = ["Traefik 으로 합쳤습니다.", "[[show:ecs-overview-2]]", "[[view:career]]"]
+    llm.deltas = ["Traefik 으로 합쳤습니다.", "[[show:infra-overview-2]]", "[[view:career]]"]
     _run(client, _ask("진입점은 어떻게 바꿨나요?"), headers)
 
     llm.deltas = ["설정이 단순해서입니다."]
@@ -823,7 +821,9 @@ def test_follow_up_question_gets_previous_turn_as_conversation(client, search, l
     assert system == first_system
     assert messages[:2] == [
         ChatMessage("user", "진입점은 어떻게 바꿨나요?"),
-        ChatMessage("assistant", "Traefik 으로 합쳤습니다.[[show:ecs-overview-2]][[view:career]]"),
+        ChatMessage(
+            "assistant", "Traefik 으로 합쳤습니다.[[show:infra-overview-2]][[view:career]]"
+        ),
     ]
     assert messages[2].content.endswith("## 질문\n그건 왜 골랐어요?")
     assert "## 앞서 나온 질문" not in messages[2].content
@@ -867,7 +867,7 @@ def test_history_is_per_visitor_and_thread(client, search, llm) -> None:
 
 
 def test_fallback_answer_is_remembered(client, search, llm) -> None:
-    search.hits = [portfolio_hit("ecs-overview-2", 0.66)]
+    search.hits = [portfolio_hit("infra-overview-2", 0.66)]
     headers = _headers(client)
     llm.fail = True
     _run(client, _ask("진입점은 어떻게 바꿨나요?"), headers)
@@ -879,7 +879,7 @@ def test_fallback_answer_is_remembered(client, search, llm) -> None:
     _, messages = llm.calls[-1]
     assert messages[0] == ChatMessage("user", "진입점은 어떻게 바꿨나요?")
     assert messages[1].content.startswith("관련 내용을 찾았습니다.")
-    assert messages[1].content.endswith("[[show:ecs-overview-2]]")
+    assert messages[1].content.endswith("[[show:infra-overview-2]]")
 
 
 def test_history_failure_does_not_break_reply(client, container, search, llm) -> None:
