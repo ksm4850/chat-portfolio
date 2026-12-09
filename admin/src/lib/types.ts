@@ -45,13 +45,17 @@ export type SearchHit = {
 export type SourceFile = {
   file: string
   source: string
+  kind: 'tab' | 'note'
   projectId: string
   projectTitle: string
-  tabId: string
-  tabLabel: string
+  /** 노트는 null */
+  tabId: string | null
+  tabLabel: string | null
 }
 
 export type SourceFileContent = SourceFile & { content: string }
+
+export type MediaFile = { path: string; size: number }
 
 export type IngestResult = { projects: number; documents: number; sections: number; chunks: number }
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { NavLink, useParams } from 'react-router'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -10,23 +10,30 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { PageHeader } from '@/components/PageHeader'
+import { CatalogEditor } from '@/components/portfolio/CatalogEditor'
+import { ingested } from '@/components/portfolio/ingested'
+import { MediaManager } from '@/components/portfolio/MediaManager'
 import { api } from '@/lib/api'
 import { toastError } from '@/lib/errors'
 import { toMediaUrl } from '@/lib/media'
 import { cn } from '@/lib/utils'
-import type { IngestResult, SourceFile, SourceFileContent } from '@/lib/types'
+import type { SourceFile, SourceFileContent } from '@/lib/types'
 
-const ingested = (r: IngestResult) =>
-  `재수집 완료: 프로젝트 ${r.projects}, 문서 ${r.documents}, 섹션 ${r.sections}, 청크 ${r.chunks}`
+// md 파일명은 `.md` 로 끝나므로 겹치지 않는다.
+const CATALOG = 'catalog'
+const MEDIA = 'media'
+
+const fileLabel = (f: SourceFile) => (f.kind === 'note' ? `노트 · ${f.file}` : f.tabLabel)
 
 export function PortfolioPage() {
   const { file } = useParams()
   const [files, setFiles] = useState<SourceFile[] | null>(null)
   const [reingesting, setReingesting] = useState(false)
 
-  useEffect(() => {
+  const loadFiles = useCallback(() => {
     api.listSourceFiles().then(setFiles).catch(toastError)
   }, [])
+  useEffect(loadFiles, [loadFiles])
 
   async function reingest() {
     setReingesting(true)
@@ -46,7 +53,7 @@ export function PortfolioPage() {
     <div className="flex h-full flex-col p-6">
       <PageHeader
         title="포트폴리오 원본"
-        description="content/portfolio 의 탭별 md. 저장하면 파일에 쓰고 방문자 화면 섹션과 'me' 캐릭터 지식을 다시 수집한다."
+        description="DB 에 둔 카탈로그와 탭·노트 md. 저장하면 방문자 화면 섹션과 'me' 캐릭터 지식을 다시 수집한다."
         actions={
           <Button variant="outline" size="sm" onClick={reingest} disabled={reingesting}>
             <RefreshCw className={cn(reingesting && 'animate-spin')} /> 전체 재수집
@@ -55,6 +62,19 @@ export function PortfolioPage() {
       />
       <div className="mt-4 grid min-h-0 flex-1 grid-cols-[14rem_1fr] gap-4">
         <nav className="overflow-y-auto rounded-lg border p-2 text-sm">
+          {[
+            [CATALOG, '카탈로그 (JSON)'],
+            [MEDIA, '이미지·동영상'],
+          ].map(([to, label]) => (
+            <NavLink
+              key={to}
+              to={`/portfolio/${to}`}
+              className={({ isActive }) => cn('block rounded-md px-2 py-1 hover:bg-muted', isActive && 'bg-muted font-medium')}
+            >
+              {label}
+            </NavLink>
+          ))}
+          <div className="my-2 border-t" />
           {files === null && <Skeleton className="h-40" />}
           {[...projects].map(([project, tabs]) => (
             <div key={project} className="mb-2">
@@ -67,16 +87,20 @@ export function PortfolioPage() {
                     cn('block rounded-md px-2 py-1 hover:bg-muted', isActive && 'bg-muted font-medium')
                   }
                 >
-                  {f.tabLabel}
+                  {fileLabel(f)}
                 </NavLink>
               ))}
             </div>
           ))}
         </nav>
-        {file ? (
+        {file === CATALOG ? (
+          <CatalogEditor onSaved={loadFiles} />
+        ) : file === MEDIA ? (
+          <MediaManager />
+        ) : file ? (
           <SourceEditor key={file} file={file} />
         ) : (
-          <p className="text-sm text-muted-foreground">왼쪽에서 탭을 고른다.</p>
+          <p className="text-sm text-muted-foreground">왼쪽에서 카탈로그·미디어나 탭·노트를 고른다.</p>
         )}
       </div>
     </div>
@@ -130,7 +154,7 @@ function SourceEditor({ file }: { file: string }) {
         </TabsList>
         <Badge variant="outline">{source.file}</Badge>
         <span className="truncate text-sm text-muted-foreground">
-          {source.projectTitle} › {source.tabLabel}
+          {source.projectTitle} › {source.kind === 'note' ? '노트 (화면에 없고 챗봇만 쓴다)' : source.tabLabel}
         </span>
         {dirty && <Badge variant="secondary">변경됨</Badge>}
         <div className="ml-auto flex gap-2">

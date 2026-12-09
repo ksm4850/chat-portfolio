@@ -9,6 +9,7 @@ import type {
   GuideStats,
   IngestResult,
   KnowledgeDocument,
+  MediaFile,
   ReplyContext,
   SearchHit,
   SourceFile,
@@ -70,7 +71,9 @@ export async function authorizedFetch(path: string, init: RequestInit = {}): Pro
     const headers = new Headers(init.headers)
     const token = useAuth.getState().accessToken
     if (token) headers.set('Authorization', `Bearer ${token}`)
-    if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
+    // FormData 는 브라우저가 boundary 를 붙인 Content-Type 을 직접 넣는다.
+    if (init.body && !(init.body instanceof FormData) && !headers.has('Content-Type'))
+      headers.set('Content-Type', 'application/json')
     return fetch(`${BASE}${path}`, { ...init, headers })
   }
   let response = await send()
@@ -111,6 +114,7 @@ export async function logout(): Promise<void> {
 }
 
 const characters = (id: string) => `/admin/characters/${id}`
+const encodePath = (path: string) => path.split('/').map(encodeURIComponent).join('/')
 
 export const api = {
   listCharacters: () => request<Character[]>('/admin/characters'),
@@ -139,6 +143,16 @@ export const api = {
   saveSourceFile: (file: string, content: string) =>
     request<IngestResult>(`/admin/portfolio/files/${encodeURIComponent(file)}`, json('PUT', { content })),
   reingest: () => request<IngestResult>('/admin/portfolio/ingest', { method: 'POST' }),
+  getCatalog: () => request<unknown>('/admin/portfolio/catalog'),
+  saveCatalog: (catalog: unknown) => request<IngestResult>('/admin/portfolio/catalog', json('PUT', catalog)),
+  listMedia: () => request<MediaFile[]>('/admin/portfolio/medias'),
+  uploadMedia: (path: string, file: File) => {
+    const body = new FormData()
+    body.append('file', file)
+    return request<MediaFile>(`/admin/portfolio/medias/${encodePath(path)}`, { method: 'PUT', body })
+  },
+  deleteMedia: (path: string) =>
+    request<void>(`/admin/portfolio/medias/${encodePath(path)}`, { method: 'DELETE' }),
 
   usage: () => request<Usage>('/admin/usage'),
 
