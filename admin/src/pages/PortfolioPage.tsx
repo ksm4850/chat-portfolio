@@ -35,28 +35,34 @@ export function PortfolioPage() {
   const [reingesting, setReingesting] = useState(false)
   const [busy, setBusy] = useState(false)
 
-  const load = useCallback(() => {
-    Promise.all([api.getCatalog(), api.listSourceFiles()])
-      .then(([c, list]) => {
-        setCatalog(c)
-        setFiles(new Map(list.map((f) => [f.file, f])))
-      })
-      .catch(toastError)
-  }, [])
-  useEffect(load, [load])
+  const load = useCallback(
+    () =>
+      Promise.all([api.getCatalog(), api.listSourceFiles()])
+        .then(([c, list]) => {
+          setCatalog(c)
+          setFiles(new Map(list.map((f) => [f.file, f])))
+        })
+        .catch(toastError),
+    [],
+  )
+  useEffect(() => {
+    load()
+  }, [load])
 
+  // 화면에 들고 있는 카탈로그가 아니라 저장 직전에 받은 최신 카탈로그에 변경을 적용한다.
+  // 다시 불러오기가 끝날 때까지 다음 변경을 막아, 이전 상태로 덮어쓰지 않게 한다.
   const apply: ApplyCatalog = async (change, done) => {
-    if (!catalog) return false
+    if (busy) return false
     setBusy(true)
     try {
-      const result = await api.saveCatalog(change(catalog))
+      const result = await api.saveCatalog(change(await api.getCatalog()))
       toast.success(done ? `${done} · ${ingested(result)}` : ingested(result))
-      load()
       return true
     } catch (e) {
       toastError(e)
       return false
     } finally {
+      await load()
       setBusy(false)
     }
   }
@@ -71,8 +77,15 @@ export function PortfolioPage() {
     }, '문서 추가')
     if (!ok) return
     // 검색만 문서는 목록에 제목(`# …`)으로 보이므로 이름을 첫 줄에 넣어 둔다.
-    if (kind === 'note') await api.saveSourceFile(created, `# ${label}\n`).catch(toastError)
-    load()
+    // 그사이 누가 내용을 썼으면 덮어쓰지 않는다.
+    if (kind === 'note') {
+      try {
+        if ((await api.getSourceFile(created)).content === '') await api.saveSourceFile(created, `# ${label}\n`)
+      } catch (e) {
+        toastError(e)
+      }
+      await load()
+    }
     navigate(`/portfolio/${created}`)
   }
 
@@ -134,7 +147,7 @@ export function PortfolioPage() {
         ) : file === MEDIA ? (
           <MediaManager />
         ) : file && current ? (
-          <SourceEditor key={file} file={file} header={
+          <SourceEditor key={file} file={file} onSaved={load} header={
               // 저장 뒤 종류·이름·순서가 바뀌면 입력 상태를 새로 잡는다.
               <DocSettings
                 key={`${current.kind}:${current.index}:${current.project.tabs[current.index]?.label ?? ''}`}
@@ -212,7 +225,7 @@ function AddDoc({ disabled, onAdd }: { disabled: boolean; onAdd: (kind: 'tab' | 
   )
 }
 
-function SourceEditor({ file, header }: { file: string; header: ReactNode }) {
+function SourceEditor({ file, header, onSaved }: { file: string; header: ReactNode; onSaved: () => void }) {
   const [source, setSource] = useState<SourceFileContent | null>(null)
   const [content, setContent] = useState('')
   const [saving, setSaving] = useState(false)
@@ -241,6 +254,8 @@ function SourceEditor({ file, header }: { file: string; header: ReactNode }) {
       const result = await api.saveSourceFile(file, content)
       setSource((s) => s && { ...s, content })
       toast.success(ingested(result))
+      // 목록의 제목(`# …`)이 바뀌었을 수 있다.
+      onSaved()
     } catch (e) {
       toastError(e)
     } finally {

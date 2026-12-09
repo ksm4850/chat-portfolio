@@ -70,10 +70,16 @@ export const removeDoc = (catalog: Catalog, projectId: string, file: string) =>
     notes: p.notes!.filter((n) => n !== file),
   }))
 
+/** 서버가 받는 md 파일명 최대 길이(backend `MarkdownFileName`) */
+const FILE_NAME_MAX = 40
+
 /** 새 문서를 붙인다. 파일명은 `{projectId}-doc-{시각}.md` 로 정하고, 서버가 빈 md 를 만든다. */
 export function addDoc(catalog: Catalog, projectId: string, kind: 'tab' | 'note', label: string) {
   const id = `doc-${shortId()}`
-  const file = `${projectId}-${id}.md`
+  const suffix = `-${id}.md`
+  // 프로젝트 id 가 길면 앞부분만 쓴다. 파일명에 허용되지 않는 문자는 `-` 로 바꾼다.
+  const prefix = projectId.replace(/[^\w.-]+/g, '-').slice(0, FILE_NAME_MAX - suffix.length)
+  const file = `${prefix}${suffix}`
   const next = update(catalog, projectId, (p) =>
     kind === 'tab' ? { ...p, tabs: [...p.tabs, { id, label, file }] } : { ...p, notes: [...p.notes!, file] },
   )
