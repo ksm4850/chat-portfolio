@@ -1,4 +1,5 @@
 import asyncio
+import re
 from collections import defaultdict
 from pathlib import Path
 
@@ -52,6 +53,9 @@ MEDIA_DIR = "medias"
 # SVG 는 스크립트를 담을 수 있어 받지 않는다.
 MEDIA_EXTENSIONS = frozenset({".png", ".jpg", ".jpeg", ".gif", ".webp", ".mp4", ".webm"})
 MEDIA_MAX_BYTES = 30 * 1024 * 1024
+CATALOG_REFERENCE = "catalog"
+_MEDIA_LINK = re.compile(rf"\(\s*<?{MEDIA_DIR}/([^)\s>]+)")
+_UNSAFE_NAME = re.compile(r"[^\w.-]+")
 
 # 수집은 포트폴리오 문서 전체를 지우고 다시 넣는다. 동시에 돌면 문서가 겹쳐 들어간다.
 _ingest_lock = asyncio.Lock()
@@ -194,7 +198,29 @@ class PortfolioService:
         return found
 
     async def list_media(self) -> list[MediaRead]:
-        return [MediaRead(path=f.path, size=f.size) for f in await self._media.list_files()]
+        references = await self._media_references()
+        return [
+            MediaRead(path=f.path, size=f.size, references=references.get(f.path, []))
+            for f in await self._media.list_files()
+        ]
+
+    async def upload_media(self, directory: str, filename: str, data: bytes) -> MediaRead:
+        """`directory` 아래에 새 파일로 올린다. 같은 이름이 있으면 `-1` 을 붙여 덮어쓰지 않는다."""
+        if len(data) > MEDIA_MAX_BYTES:
+            raise MediaTooLargeError()
+        name = Path(filename)
+        suffix = name.suffix.lower()
+        if suffix not in MEDIA_EXTENSIONS:
+            raise InvalidMediaPathError()
+        folder = "/".join(part for part in map(_safe_name, directory.split("/")) if part)
+        try:
+            path = await self._media.write_new(
+                folder, _safe_name(name.stem) or "file", suffix, data
+            )
+        except InvalidFileNameError as exc:
+            raise InvalidMediaPathError() from exc
+        logger.info("미디어 업로드", extra={"path": path, "size": len(data)})
+        return MediaRead(path=path, size=len(data))
 
     async def save_media(self, path: str, data: bytes) -> MediaRead:
         if len(data) > MEDIA_MAX_BYTES:
@@ -205,6 +231,21 @@ class PortfolioService:
             raise InvalidMediaPathError() from exc
         logger.info("미디어 저장", extra={"path": path, "size": len(data)})
         return MediaRead(path=path, size=len(data))
+
+    async def _media_references(self) -> dict[str, list[str]]:
+        try:
+            source = await self.load_source()
+        except PortfolioNotIngestedError:
+            return {}
+        references: dict[str, list[str]] = defaultdict(list)
+        for project in source.catalog.projects:
+            for media in project.media:
+                if media.startswith(f"{MEDIA_DIR}/"):
+                    references[media.removeprefix(f"{MEDIA_DIR}/")].append(CATALOG_REFERENCE)
+        for file, markdown in sorted(source.files.items()):
+            for path in dict.fromkeys(_MEDIA_LINK.findall(markdown)):
+                references[path].append(file)
+        return {path: list(dict.fromkeys(files)) for path, files in references.items()}
 
     async def delete_media(self, path: str) -> None:
         if not await self._media.delete(path):
@@ -361,6 +402,11 @@ def _find_file(catalog: SourceCatalog, file: str) -> SourceFileRead:
     if found is None:
         raise SourceFileNotFoundError()
     return found
+
+
+def _safe_name(name: str) -> str:
+    """공백·특수문자를 `-` 로 바꾼다. 한글·영문·숫자·`_`·`.`·`-` 만 남기고 앞뒤 `.`·`-` 는 뗀다."""
+    return re.sub(r"-{2,}", "-", _UNSAFE_NAME.sub("-", name.strip())).strip(".-")
 
 
 def _markdown(source: PortfolioSource, file: str) -> str:

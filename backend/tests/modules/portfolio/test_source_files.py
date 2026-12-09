@@ -177,6 +177,36 @@ async def test_media_save_list_delete(service: PortfolioService, media_dir: Path
     assert not (media_dir / "new" / "shot.png").exists()
 
 
+async def test_upload_never_overwrites_and_cleans_name(
+    service: PortfolioService, media_dir: Path
+) -> None:
+    first = await service.upload_media("relay", "화면 캡처 (1).PNG", b"one")
+    second = await service.upload_media("relay", "화면 캡처 (1).PNG", b"two")
+    hidden = await service.upload_media("../.x/ a b /", ".hidden.png", b"three")
+
+    assert first.path == "relay/화면-캡처-1.png"
+    assert second.path == "relay/화면-캡처-1-1.png"
+    assert hidden.path == "x/a-b/hidden.png"
+    assert (media_dir / first.path).read_bytes() == b"one"
+    assert (media_dir / second.path).read_bytes() == b"two"
+
+
+@pytest.mark.parametrize("filename", ["x.svg", "x", "x.png.exe"])
+async def test_upload_rejects_extension(service: PortfolioService, filename: str) -> None:
+    with pytest.raises(InvalidMediaPathError):
+        await service.upload_media("", filename, b"x")
+
+
+async def test_media_lists_references(service: PortfolioService) -> None:
+    await service.upload_media("relay", "unused.png", b"x")
+    await service.update_source_file(FILE, "## 그림\n\n![구성](medias/relay/unused.png)\n")
+
+    media = {m.path: m.references for m in await service.list_media()}
+
+    assert media["sample/diagram.png"] == ["catalog", "infra-overview.md"]
+    assert media["relay/unused.png"] == [FILE]
+
+
 @pytest.mark.parametrize("path", ["../x.png", "a/.hidden.png", "a/x.svg", "/abs.png", "a/x"])
 async def test_media_rejects_bad_path(service: PortfolioService, path: str) -> None:
     with pytest.raises(InvalidMediaPathError):
@@ -245,9 +275,23 @@ def test_admin_media_api(api: TestClient) -> None:
         "/api/v1/admin/portfolio/medias/new/shot.png",
         files={"file": ("shot.png", b"png", "image/png")},
     )
-    assert uploaded.json() == {"path": "new/shot.png", "size": 3}
+    assert uploaded.json() == {"path": "new/shot.png", "size": 3, "references": []}
     assert api.get("/api/v1/portfolio/medias/new/shot.png").content == b"png"
     assert "new/shot.png" in [m["path"] for m in api.get("/api/v1/admin/portfolio/medias").json()]
+
+    created = api.post(
+        "/api/v1/admin/portfolio/medias",
+        data={"dir": "relay"},
+        files={"file": ("shot.png", b"png", "image/png")},
+    )
+    assert created.status_code == 201
+    assert created.json()["path"] == "relay/shot.png"
+    again = api.post(
+        "/api/v1/admin/portfolio/medias",
+        data={"dir": "relay"},
+        files={"file": ("shot.png", b"png", "image/png")},
+    )
+    assert again.json()["path"] == "relay/shot-1.png"
 
     bad = api.put(
         "/api/v1/admin/portfolio/medias/x.svg", files={"file": ("x.svg", b"<svg/>", "image/svg")}

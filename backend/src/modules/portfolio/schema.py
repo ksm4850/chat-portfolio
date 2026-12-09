@@ -121,6 +121,8 @@ class MediaRead(CamelModel):
     # `medias/` 아래 경로. md·카탈로그에서는 `medias/{path}` 로 쓴다.
     path: str
     size: int
+    # 이 파일을 가리키는 원본. md 파일명, 카탈로그면 "catalog". 비어 있으면 아무도 안 쓴다.
+    references: list[str] = Field(default_factory=list)
 
 
 class IngestResult(CamelModel):

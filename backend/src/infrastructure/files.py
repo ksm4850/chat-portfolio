@@ -35,6 +35,15 @@ class MediaDirectory:
     async def write(self, name: str, data: bytes) -> None:
         await asyncio.to_thread(self._write, self._target(name), data)
 
+    async def write_new(self, directory: str, stem: str, suffix: str, data: bytes) -> str:
+        """`directory/stem{suffix}` 에 쓴다. 이미 있으면 `stem-1`, `stem-2` 처럼 비는 이름을 찾는다.
+
+        쓴 파일의 루트 기준 상대 경로를 돌려준다. 기존 파일은 덮어쓰지 않는다.
+        """
+        prefix = f"{directory}/" if directory else ""
+        target = self._target(f"{prefix}{stem}{suffix}")
+        return await asyncio.to_thread(self._write_new, target, stem, suffix, data)
+
     async def delete(self, name: str) -> bool:
         path = await self.find(name)
         if path is None:
@@ -80,6 +89,24 @@ class MediaDirectory:
         if not path.is_relative_to(root):
             raise InvalidFileNameError(name)
         return path
+
+    def _write_new(self, target: Path, stem: str, suffix: str, data: bytes) -> str:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        fd, temp = tempfile.mkstemp(dir=target.parent, prefix=f".{stem}.", suffix=".tmp")
+        try:
+            with os.fdopen(fd, "wb") as file:
+                file.write(data)
+            for n in range(1000):
+                path = target if n == 0 else target.with_name(f"{stem}-{n}{suffix}")
+                try:
+                    # link 는 대상이 있으면 실패하므로 동시에 올려도 서로 덮어쓰지 않는다.
+                    os.link(temp, path)
+                except FileExistsError:
+                    continue
+                return path.relative_to(self._root.resolve()).as_posix()
+            raise FileExistsError(target)
+        finally:
+            Path(temp).unlink(missing_ok=True)
 
     @staticmethod
     def _write(path: Path, data: bytes) -> None:

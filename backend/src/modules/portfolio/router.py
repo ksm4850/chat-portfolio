@@ -1,5 +1,5 @@
 from dependency_injector.wiring import Provide, inject
-from fastapi import APIRouter, Depends, UploadFile, status
+from fastapi import APIRouter, Depends, Form, UploadFile, status
 from fastapi.responses import FileResponse
 
 from src.core.container import AppContainer
@@ -113,14 +113,29 @@ async def list_media(
     return await service.list_media()
 
 
-@admin_router.put("/medias/{path:path}")
+@admin_router.post("/medias", status_code=status.HTTP_201_CREATED)
 @inject
 async def upload_media(
+    file: UploadFile,
+    directory: str = Form("", alias="dir"),
+    service: PortfolioService = Depends(Provide[AppContainer.portfolio.service]),
+) -> MediaRead:
+    """`medias/{dir}/` 아래에 새 파일로 올린다. 같은 이름이 있으면 `-1` 을 붙인다.
+
+    파일명의 공백·특수문자는 `-` 로 바꾼다. 응답의 `path` 를 md 에 `medias/{path}` 로 쓴다.
+    """
+    data = await file.read(MEDIA_MAX_BYTES + 1)
+    return await service.upload_media(directory, file.filename or "", data)
+
+
+@admin_router.put("/medias/{path:path}")
+@inject
+async def replace_media(
     path: str,
     file: UploadFile,
     service: PortfolioService = Depends(Provide[AppContainer.portfolio.service]),
 ) -> MediaRead:
-    """`medias/{path}` 에 저장한다. 같은 경로가 있으면 덮어쓴다."""
+    """`medias/{path}` 에 저장한다. 같은 경로가 있으면 덮어쓴다(교체)."""
     # 한도를 한 바이트 넘겨 읽어 큰 파일을 메모리에 다 올리지 않고 거른다.
     return await service.save_media(path, await file.read(MEDIA_MAX_BYTES + 1))
 

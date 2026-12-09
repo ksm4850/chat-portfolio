@@ -62,3 +62,13 @@ async def test_media_write_list_delete(tmp_path: Path) -> None:
     assert (tmp_path / "medias" / "a" / "b.png").read_bytes() == b"new"
     assert await media.delete("a/b.png") is True
     assert await media.delete("a/b.png") is False
+
+
+async def test_media_write_new_picks_free_name(tmp_path: Path) -> None:
+    media = MediaDirectory(tmp_path, EXTENSIONS)
+
+    paths = [await media.write_new("a", "b", ".png", bytes([n])) for n in range(3)]
+
+    assert paths == ["a/b.png", "a/b-1.png", "a/b-2.png"]
+    assert (tmp_path / "a" / "b-2.png").read_bytes() == bytes([2])
+    assert sorted(p.name for p in (tmp_path / "a").iterdir()) == ["b-1.png", "b-2.png", "b.png"]
