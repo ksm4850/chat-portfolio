@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { NavLink, useNavigate, useParams } from 'react-router'
 import { Eye, Plus, RefreshCw, Save, Search } from 'lucide-react'
 import { toast } from 'sonner'
@@ -35,16 +35,18 @@ export function PortfolioPage() {
   const [reingesting, setReingesting] = useState(false)
   const [busy, setBusy] = useState(false)
 
-  const load = useCallback(
-    () =>
-      Promise.all([api.getCatalog(), api.listSourceFiles()])
-        .then(([c, list]) => {
-          setCatalog(c)
-          setFiles(new Map(list.map((f) => [f.file, f])))
-        })
-        .catch(toastError),
-    [],
-  )
+  // 다시 불러오기가 겹치면 마지막에 시작한 요청의 결과만 반영한다.
+  const loadSeq = useRef(0)
+  const load = useCallback(() => {
+    const seq = ++loadSeq.current
+    return Promise.all([api.getCatalog(), api.listSourceFiles()])
+      .then(([c, list]) => {
+        if (seq !== loadSeq.current) return
+        setCatalog(c)
+        setFiles(new Map(list.map((f) => [f.file, f])))
+      })
+      .catch(toastError)
+  }, [])
   useEffect(() => {
     load()
   }, [load])
