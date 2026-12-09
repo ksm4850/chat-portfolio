@@ -50,46 +50,31 @@ export function createMarkerParser() {
   return { feed, flush }
 }
 
+// content/sample 의 anchor·quote 를 쓴다. quote 는 backend tests/modules/portfolio/test_markdown.py 가 검증한다.
 const SCRIPTS: { match: RegExp; answer: string }[] = [
   {
-    match: /aws|인프라|ecs|swarm|클라우드/i,
+    match: /인프라|swarm|traefik|nginx|배포/i,
     answer:
-      'AWS로 옮기기 전에는 NCP의 여러 서버에 Docker Compose로 서비스를 올리고, 어느 서버에 둘지를 사람이 직접 정하고 있었습니다.' +
-      '[[show:ecs-overview-1|어느 서비스를 어느 서버에 둘지 사람이 리소스 여유를 보고 직접 정하는 수동 배치]] ' +
-      '이 구조를 그대로 옮기면 서버마다 남는 유휴 리소스가 그대로 비용이 되는 게 가장 큰 문제였습니다. ' +
-      '그래서 1차로 소수의 EC2로 구성한 Swarm 클러스터에 전 서비스를 통합했고, 서버마다 따로 띄우던 Nginx도 Traefik 하나로 합쳤습니다.' +
-      '[[show:ecs-overview-2|서버마다 각자 운영하던 Nginx를 없애고]] ' +
-      '요금 문제는 해결됐지만, 이번에는 EC2 패치부터 로깅과 모니터링 스택까지 전부 직접 운영해야 하는 부담이 남았습니다.' +
-      '[[show:ecs-overview-3|EC2 인스턴스 프로비저닝·패치, 서비스별 로깅 수집, Swarm 클러스터와 모니터링 스택 자체의 관리까지 전부 자체 운영 부담]] ' +
-      '결국 2차로 ECS로 전환해 운영 영역을 관리형 서비스로 넘겼고, 그 뒤에도 비용은 기존 대비 30~40% 줄어든 상태로 유지했습니다.',
+      '예전에는 어느 서버에 어떤 서비스를 둘지 사람이 직접 정했습니다.' +
+      '[[show:infra-overview-1|어느 서비스를 어느 서버에 둘지 사람이 리소스 여유를 보고 직접 정하는 수동 배치]] ' +
+      '그래서 Swarm 으로 서버를 묶고, 서버마다 따로 띄우던 Nginx를 Traefik 하나로 합쳤습니다.' +
+      '[[show:infra-overview-2|서버마다 각자 운영하던 Nginx를 없애고]] ' +
+      '그 뒤로는 새 서비스 배포가 설정 파일 하나로 끝납니다.[[show:infra-overview-3]]',
   },
   {
     match: /방화벽|워커|nats|토폴로지/i,
     answer:
-      '워커는 연구자의 집이나 사무실 PC라서 공인 IP도, 열린 포트도 없었습니다.' +
-      '[[show:cq-decisions-2|워커는 집·사무실 PC라 공인 IP도 열린 포트도 없음]] ' +
-      '그래서 서버가 워커로 접속하는 대신 방향을 뒤집어, 런타임 통신을 전부 NATS 위에서 처리했습니다. ' +
-      '에이전트 요청은 릴레이가 request-reply로 워커에 전달하고, 로그는 JetStream 스트림으로 흘려보냈습니다.' +
-      '[[show:cq-decisions-2|방향을 뒤집어 런타임 통신을 전부 NATS 위에서 처리]] ' +
-      '덕분에 워커는 아웃바운드만 되면 어디서든 동작하고, 릴레이가 재시작돼도 진행 중인 실험이 끊기지 않습니다.',
-  },
-  {
-    match: /레거시|마이그레이션|asp/i,
-    answer:
-      '한국미용데이터에서 Classic ASP와 IIS로 돌던 앱 API 서버를 FastAPI와 Ubuntu 환경으로 옮겼습니다.' +
-      '[[show:vuka-app-api-overview-3|Classic ASP + IIS 환경의 API 서버를 FastAPI + Ubuntu 환경으로 마이그레이션]] ' +
-      '기존 MSSQL은 유지하면서 PostgreSQL을 함께 쓰는 구조로 전환했고, 이 과정에서 인프라도 AWS로 이전했습니다.' +
-      '[[show:vuka-app-api-overview-3|DB는 MSSQL을 유지하면서 PostgreSQL을 함께 사용하는 구조로 전환]]',
+      '워커에는 인바운드 포트를 열 수 없었습니다.' +
+      '[[show:relay-decisions-2|워커에는 인바운드 포트를 열 수 없었다]] ' +
+      '그래서 서버가 워커로 접속하는 대신 방향을 뒤집어 런타임 통신을 전부 NATS 위에서 처리했습니다.' +
+      '[[show:relay-decisions-2|방향을 뒤집어 런타임 통신을 전부 NATS 위에서 처리]]',
   },
   {
     match: /아무거나|소개|대표|어떤 일|뭐 했|무슨 일/,
     answer:
-      '가장 최근에 집중한 프로젝트는 ML 실험 자동화 플랫폼입니다. ' +
-      '연구자가 자기 PC의 GPU를 워커로 등록하면, AI 에이전트가 MCP로 원격 실험을 설계하고 실행하는 플랫폼입니다.' +
-      '[[show:cq-overview-1|연구자가 자신의 PC(GPU)를 워커로 등록하면]] ' +
-      '두 명이 만들었고, 저는 웹 프론트엔드를 제외한 백엔드와 인프라 전반을 맡았습니다.' +
-      '[[show:cq-overview-1|본인은 웹 프론트엔드를 제외한 백엔드·인프라 전반 담당]] ' +
-      '방화벽 뒤 워커에 어떻게 접근했는지, 인프라를 어떻게 옮겼는지도 물어봐 주시면 화면과 함께 설명드리겠습니다.',
+      '가장 최근에는 기기 이벤트를 모으는 데이터 수집 플랫폼을 만들었습니다.' +
+      '[[show:platform-overview-1|기기 이벤트를 수집하고 연구자가 대시보드에서 참여자와 자료를 관리하는 예시 플랫폼]] ' +
+      '그 전에는 방화벽 뒤 워커에 실험을 전달하는 릴레이 서비스를 맡았습니다.[[show:relay-overview-1]]',
   },
 ]
 

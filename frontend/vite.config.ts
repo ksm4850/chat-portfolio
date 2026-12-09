@@ -4,9 +4,9 @@ import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 
 const MEDIA_URL = '/api/v1/portfolio/medias'
-const MEDIA_ROOT = path.resolve(import.meta.dirname, '../content/portfolio/medias')
+const MEDIA_ROOT = path.resolve(import.meta.dirname, '../content/sample/medias')
 
-/** mock 모드는 백엔드가 없으므로 백엔드 대신 원본 미디어 파일을 내준다. */
+/** mock 모드는 백엔드가 없으므로 백엔드 대신 샘플 미디어 파일을 내준다. */
 function mockMedia(): Plugin {
   return {
     name: 'mock-media',

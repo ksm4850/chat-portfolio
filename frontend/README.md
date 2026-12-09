@@ -27,4 +27,5 @@ URL이 바뀌지 않으므로 화면 전환(`useUi`)을 가상 경로(`/home`, `
 - `src/store/chat.ts` - `@ag-ui/client` HttpAgent로 run을 실행하고 이벤트를 메시지·액션으로 반영한다. `TOOL_CALL_ARGS`를 모았다가 `TOOL_CALL_END`에서 순서대로 실행한다.
 - `src/components/stage/` - 메인 화면. 섹션 DOM에 `data-anchor`, 뷰 루트에 `data-view-key`·`data-ready`를 붙여 툴이 렌더링 완료를 기다린다.
 - `src/components/EventLog.tsx` - 헤더의 "이벤트 로그" 버튼으로 여는 AG-UI 이벤트 스트림 패널
-- 포폴 이미지·동영상은 `content/portfolio/medias/`에 있고 백엔드가 `/api/v1/portfolio/medias/...`로 서빙한다. `src/lib/media.ts`가 원본의 `medias/...` 경로를 이 주소로 바꾼다. mock 모드는 개발 서버가 같은 주소로 원본 파일을 내준다.
+- 포폴 이미지·동영상은 서버의 `content/portfolio/medias/`(git 제외)에 있고 백엔드가 `/api/v1/portfolio/medias/...`로 서빙한다. `src/lib/media.ts`가 원본의 `medias/...` 경로를 이 주소로 바꾼다.
+- mock 모드(`pnpm dev:mock`)는 실제 원본 대신 `content/sample/`의 샘플 카탈로그·md·미디어를 쓴다. 시연 답변(`src/mock/llm.ts`)의 위치 표시는 백엔드 `tests/modules/portfolio/test_markdown.py`가 샘플과 맞는지 검사한다.

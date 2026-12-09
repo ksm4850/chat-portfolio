@@ -1,3 +1,6 @@
+import re
+from pathlib import Path
+
 from src.modules.portfolio.markdown import (
     best_quote,
     contains_quote,
@@ -70,19 +73,25 @@ def test_best_quote_picks_line_with_most_overlap() -> None:
     assert best_quote("질문", "짧음") is None
 
 
+MOCK_ANSWERS = Path(__file__).resolve().parents[4] / "frontend" / "src" / "mock" / "llm.ts"
+
+
 def test_mock_quotes_exist_in_sample_content() -> None:
-    """프론트 목업 답변에 쓴 quote 가 샘플 수집 결과에서도 검증을 통과한다."""
+    """프론트 목업 답변(frontend/src/mock/llm.ts)의 위치 표시가 샘플 콘텐츠에 있다."""
     files = {
         "infra-overview.md": ("infra", "overview"),
+        "relay-overview.md": ("relay", "overview"),
         "relay-decisions.md": ("relay", "decisions"),
+        "platform-overview.md": ("platform", "overview"),
     }
     sections = {
         s.anchor: plain_text(s.body)
         for name, (project, tab) in files.items()
         for s in split_sections((SAMPLE / name).read_text(encoding="utf-8"), project, tab)
     }
+    markers = re.findall(r"\[\[show:([\w-]+)(?:\|([^\]]+))?\]\]", MOCK_ANSWERS.read_text())
 
-    assert contains_quote(sections["infra-overview-2"], "서버마다 각자 운영하던 Nginx를 없애고")
-    assert contains_quote(
-        sections["relay-decisions-2"], "방향을 뒤집어 런타임 통신을 전부 NATS 위에서 처리"
-    )
+    assert markers
+    for anchor, quote in markers:
+        assert anchor in sections, anchor
+        assert not quote or contains_quote(sections[anchor], quote), quote

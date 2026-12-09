@@ -1,9 +1,9 @@
-import catalog from '@content/portfolio/projects.json'
+import catalog from '@content/sample/projects.json'
 import { collapseWhitespace, normalizeQuote, stripMarkdown } from '@/lib/text'
 import type { Portfolio, ProjectDetail, Section, Source } from '@/lib/types'
 import { createMarkerParser, llmDeltas, mockAnswer } from '@/mock/llm'
 
-const markdownFiles = import.meta.glob<string>('../../../content/portfolio/*.md', {
+const markdownFiles = import.meta.glob<string>('../../../content/sample/*.md', {
   query: '?raw',
   import: 'default',
   eager: true,
@@ -49,6 +49,7 @@ export function splitSections(md: string, projectId: string, tabId: string): Sec
 const projects: ProjectDetail[] = catalog.projects.map((p) => ({
   ...p,
   url: 'url' in p ? (p.url as string) : null,
+  media: 'media' in p ? (p.media as string[]) : [],
   tabs: p.tabs.map((t) => ({ id: t.id, label: t.label, sections: splitSections(readMarkdown(t.file), p.id, t.id) })),
 }))
 
